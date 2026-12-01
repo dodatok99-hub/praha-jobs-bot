@@ -9,6 +9,10 @@ on:
         description: "Запустити навіть уночі"
         type: boolean
         default: false
+      dry_run:
+        description: "Тест: нічого не публікувати, лише показати пости в журналі"
+        type: boolean
+        default: false
       post_all:
         description: "Опублікувати ВСЕ, що є зараз (без ліміту і нічної тиші)"
         type: boolean
@@ -47,6 +51,7 @@ jobs:
           FUSHKY_CHAT: ${{ vars.FUSHKY_CHAT || '@fushkapraga' }}
           FORCE: ${{ inputs.force && '1' || '' }}
           POST_ALL: ${{ inputs.post_all && '1' || '' }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
         run: python -m bot
       - name: Зберегти, що вже опубліковано
         run: |
