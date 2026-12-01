@@ -9,6 +9,10 @@ on:
         description: "Запустити навіть уночі"
         type: boolean
         default: false
+      post_all:
+        description: "Опублікувати ВСЕ, що є зараз (без ліміту і нічної тиші)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -28,6 +32,11 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
+      - name: Кеш моделей перекладу
+        uses: actions/cache@v4
+        with:
+          path: models
+          key: argos-cs-en-1.9.6-en-uk-1.4
       - name: Пошук і публікація
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -37,6 +46,7 @@ jobs:
           ROBOTA_CHAT: ${{ vars.ROBOTA_CHAT || '@pragarobotacz' }}
           FUSHKY_CHAT: ${{ vars.FUSHKY_CHAT || '@fushkapraga' }}
           FORCE: ${{ inputs.force && '1' || '' }}
+          POST_ALL: ${{ inputs.post_all && '1' || '' }}
         run: python -m bot
       - name: Зберегти, що вже опубліковано
         run: |

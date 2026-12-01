@@ -10,10 +10,11 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from . import config, contacts, filters, sources
+from . import config, contacts, filters, sources, translate
 
 STATE = Path(__file__).resolve().parent.parent / "state" / "seen.json"
 DRY = os.getenv("DRY_RUN") == "1"
+POST_ALL = os.getenv("POST_ALL") == "1"  # опублікувати все, що є, без ліміту й нічної тиші
 
 
 PRG = ZoneInfo("Europe/Prague")
@@ -52,21 +53,40 @@ def save_state(st: dict) -> None:
     STATE.write_text(json.dumps(st, ensure_ascii=False, indent=0, sort_keys=True) + "\n")
 
 
+def _cut(text: str, n: int) -> str:
+    return text if len(text) <= n else text[:n].rsplit(" ", 1)[0] + "…"
+
+
 def fmt(item, target: str, contact_list: list[str]) -> str:
+    """Один пост. Чеське оголошення — українською, оригінал у згорнутому блоці того ж повідомлення."""
     e = html.escape
-    parts = [f"{'⚡️' if target == 'fushky' else '💼'} <b>{e(contacts.strip_noise(item.title))}</b>"]
+    title = contacts.strip_noise(item.title)
+    body = _cut(contacts.strip_noise(item.text), 700)
+
+    title_uk = body_uk = None
+    if translate.is_czech(f"{title}\n{body}"):
+        title_uk = translate.to_ukrainian(title)
+        body_uk = translate.to_ukrainian(body) if body else ""
+        if title_uk is None or body_uk is None:
+            title_uk = body_uk = None
+
+    parts = [f"{'⚡️' if target == 'fushky' else '💼'} <b>{e(title_uk or title)}</b>"]
     if item.pay_text:
         parts.append(f"💰 {e(item.pay_text)}")
     elif item.rate:
         parts.append(f"💰 ~{item.rate} Kč/год")
     if item.location:
         parts.append(f"📍 {e(item.location)}")
-    body = contacts.strip_noise(item.text)
-    if body:
-        if len(body) > 700:
-            body = body[:700].rsplit(" ", 1)[0] + "…"
+    if title_uk is not None:
+        if body_uk:
+            parts.append("\n" + e(body_uk))
+        parts.append("\n<i>🇺🇦 Автопереклад з чеської</i>")
+    elif body:
         parts.append("\n" + e(body))
     parts.append("\n📞 Контакт: " + ", ".join(e(c) for c in contact_list))
+    if title_uk is not None:
+        orig = e(title) + ("\n" + e(body) if body else "")
+        parts.append(f"\n<blockquote expandable>🇨🇿 Оригінал:\n{orig}</blockquote>")
     parts.append("\n" + config.FOOTER[target])
     return "\n".join(parts)
 
@@ -93,7 +113,7 @@ def send(chat: str, text: str) -> bool:
 
 def main() -> int:
     now_prg = datetime.now(ZoneInfo("Europe/Prague"))
-    if not DRY and not os.getenv("FORCE") and (now_prg.hour >= config.QUIET_FROM or now_prg.hour < config.QUIET_TO):
+    if not DRY and not POST_ALL and not os.getenv("FORCE") and (now_prg.hour >= config.QUIET_FROM or now_prg.hour < config.QUIET_TO):
         print(f"Нічна тиша ({now_prg:%H:%M} Прага) — пропускаю.")
         return 0
     if not DRY and not os.getenv("TELEGRAM_BOT_TOKEN"):
@@ -140,7 +160,7 @@ def main() -> int:
             for lst in by_src.values():
                 if lst:
                     mixed.append(lst.pop(0))
-        limit = config.MAX_POSTS_PER_RUN[target]
+        limit = 10_000 if POST_ALL else config.MAX_POSTS_PER_RUN[target]
         ready = []
         while mixed and len(ready) < limit:
             it = mixed.pop(0)
