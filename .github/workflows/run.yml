@@ -41,6 +41,9 @@ jobs:
         with:
           path: models
           key: argos-cs-en-1.9.6-en-uk-1.4
+      - name: Перевірка перекладу
+        run: python -c "from bot import translate as t; print(t.to_ukrainian('Hledáme řidiče na rozvoz zboží po Praze, 250 Kč/hod'))"
+        continue-on-error: true
       - name: Пошук і публікація
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
