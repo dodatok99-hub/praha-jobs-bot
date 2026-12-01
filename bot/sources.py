@@ -149,8 +149,10 @@ def tg_channels() -> list[Item]:
             tm = m.select_one("time[datetime]")
             date = datetime.fromisoformat(tm["datetime"]) if tm else None
             lines = [ln for ln in text.split("\n") if ln.strip()]
+            links = [a.get("href", "") for a in t.select("a[href]")]
             out.append(Item(
                 uid=f"tg:{post}",
+                extra={"links": links, "skip_users": {ch, post.split("/")[0]}},
                 source=f"Telegram @{ch}",
                 title=lines[0][:120],
                 text="\n".join(lines[1:]),
@@ -183,8 +185,13 @@ def tg_groups() -> list[Item]:
                     if len(text) < 40:
                         continue
                     lines = [ln for ln in text.split("\n") if ln.strip()]
+                    links = [getattr(e, "url", "") or "" for e, _ in (msg.get_entities_text() or [])]
+                    sender = getattr(msg.sender, "username", None) if msg.sender else None
+                    if sender:
+                        links.append(f"https://t.me/{sender}")
                     out.append(Item(
                         uid=f"tgg:{g}/{msg.id}",
+                        extra={"links": links, "skip_users": {g}},
                         source=f"Telegram @{g}",
                         title=lines[0][:120],
                         text="\n".join(lines[1:]),
@@ -194,6 +201,27 @@ def tg_groups() -> list[Item]:
             except Exception as e:  # noqa: BLE001
                 print(f"  ! група {g}: {e}")
     return out
+
+
+# ---------------------------------------------------------------- деталі (контакти)
+def enrich(item: Item) -> None:
+    """Догружає сторінку оголошення, щоб дістати повний текст і контакти."""
+    try:
+        if item.uid.startswith("bazos:"):
+            s = _get(item.url)
+            d = s.select_one(".popisdetail")
+            if d:
+                item.text = _clean(d.get_text("\n"))
+        elif item.uid.startswith("prace:"):
+            s = _get(item.url)
+            for x in s(["script", "style", "svg"]):
+                x.decompose()
+            t = s.get_text("\n", strip=True)
+            m = re.search(r"Kontaktní údaje\n(.+?)\nOdpovědět", t, re.S)
+            if m:
+                item.extra["contact_block"] = m.group(1)
+    except Exception as e:  # noqa: BLE001
+        print(f"  ! деталі {item.url}: {e}")
 
 
 ALL = {

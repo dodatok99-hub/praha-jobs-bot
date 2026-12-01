@@ -21,3 +21,13 @@ def test_classify():
     assert filters.classify(it("Řidič", pay="60 000 Kč", loc="Brno")) is None
     assert filters.classify(it("Práce", "Platí do", pay="135 861 Kč", loc="Zahraničí Praha")) is None
     assert filters.classify(it("Робота Прага", "потрібна передоплата 2000 крон за оформлення", pay="300 Kč/hod")) is None
+
+
+def test_contacts():
+    from bot import contacts
+    t = "Звоніть +420731782070(Viber) або 777 056 647, пишіть @ivan_work, info@firma.cz. #job #byevsi id 227190690"
+    assert contacts.extract(t, skip_users={"praga_rabota"}) == ["+420731782070", "+420777056647", "info@firma.cz"]
+    assert contacts.extract("пишіть @ivan_work") == ["@ivan_work"]
+    assert contacts.extract("тільки опис") == []
+    assert contacts.extract("", links=["https://t.me/praga_rabota", "https://t.me/petro_cz"], skip_users={"praga_rabota"}) == ["@petro_cz"]
+    assert "#" not in contacts.strip_noise("Робота\n#job\n#Czech")

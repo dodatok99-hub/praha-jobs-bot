@@ -10,10 +10,22 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from . import config, filters, sources
+from . import config, contacts, filters, sources
 
 STATE = Path(__file__).resolve().parent.parent / "state" / "seen.json"
 DRY = os.getenv("DRY_RUN") == "1"
+
+
+PRG = ZoneInfo("Europe/Prague")
+
+
+def is_today(item) -> bool:
+    """Оголошення опубліковане сьогодні за празьким часом (без дати — не вважаємо сьогоднішнім)."""
+    if item.date is None:
+        return False
+    if item.uid.startswith("bazos:"):  # у Bazoš лише дата без часу
+        return item.date.date() == datetime.now(PRG).date()
+    return item.date.astimezone(PRG).date() == datetime.now(PRG).date()
 
 
 def load_state() -> dict:
@@ -31,21 +43,21 @@ def save_state(st: dict) -> None:
     STATE.write_text(json.dumps(st, ensure_ascii=False, indent=0, sort_keys=True) + "\n")
 
 
-def fmt(item, target: str) -> str:
+def fmt(item, target: str, contact_list: list[str]) -> str:
     e = html.escape
-    parts = [f"{'⚡️' if target == 'fushky' else '💼'} <b>{e(item.title)}</b>"]
+    parts = [f"{'⚡️' if target == 'fushky' else '💼'} <b>{e(contacts.strip_noise(item.title))}</b>"]
     if item.pay_text:
         parts.append(f"💰 {e(item.pay_text)}")
     elif item.rate:
         parts.append(f"💰 ~{item.rate} Kč/год")
     if item.location:
         parts.append(f"📍 {e(item.location)}")
-    body = item.text.strip()
+    body = contacts.strip_noise(item.text)
     if body:
-        if len(body) > 600:
-            body = body[:600].rsplit(" ", 1)[0] + "…"
+        if len(body) > 700:
+            body = body[:700].rsplit(" ", 1)[0] + "…"
         parts.append("\n" + e(body))
-    parts.append(f'\n🔗 <a href="{e(item.url)}">Детальніше / контакт</a> · {e(item.source)}')
+    parts.append("\n📞 Контакт: " + ", ".join(e(c) for c in contact_list))
     parts.append("\n" + config.FOOTER[target])
     return "\n".join(parts)
 
@@ -99,6 +111,8 @@ def main() -> int:
             target = filters.classify(it)
             if not target:
                 continue
+            if target == "fushky" and not is_today(it):
+                continue  # фушки — лише ті, що з'явились сьогодні
             st["prints"][fp] = stamp
             queue[target].append(it)
             taken += 1
@@ -117,15 +131,34 @@ def main() -> int:
             for lst in by_src.values():
                 if lst:
                     mixed.append(lst.pop(0))
-        for it in mixed[: config.MAX_POSTS_PER_RUN[target]]:
-            text = fmt(it, target)
+        limit = config.MAX_POSTS_PER_RUN[target]
+        ready = []
+        while mixed and len(ready) < limit:
+            it = mixed.pop(0)
+            sources.enrich(it)
+            found = contacts.extract(
+                f"{it.text}\n{it.extra.get('contact_block', '')}",
+                links=it.extra.get("links"),
+                skip_users=it.extra.get("skip_users"),
+            )
+            if not found:
+                print(f"  без контакту, пропущено: {it.title[:60]}")
+                continue
+            key = filters.fingerprint(found[0] + contacts.strip_noise(it.title))
+            if key in st["prints"]:
+                print(f"  повтор (той самий контакт і назва), пропущено: {it.title[:60]}")
+                continue
+            st["prints"][key] = stamp
+            ready.append((it, found))
+        for it, found in ready:
+            text = fmt(it, target, found)
             if DRY:
                 print(f"\n===== → {chat}\n{text}")
                 continue
             if send(chat, text):
                 posted += 1
                 time.sleep(3)
-        rest = mixed[config.MAX_POSTS_PER_RUN[target]:]
+        rest = mixed
         for it in rest:  # не встигли — опублікуємо наступного запуску
             st["ids"].pop(it.uid, None)
             st["prints"].pop(filters.fingerprint(it.title + it.text), None)
