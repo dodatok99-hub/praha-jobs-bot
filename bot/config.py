@@ -1,0 +1,52 @@
+"""Налаштування пошуковика. Усе, що можна міняти без програмування, — тут."""
+import os
+
+# Куди публікувати (публічні юзернейми каналу/групи; можна перевизначити змінними GitHub).
+ROBOTA_CHAT = os.getenv("ROBOTA_CHAT", "@pragarobotacz")   # «Прага робота від 250kč»
+FUSHKY_CHAT = os.getenv("FUSHKY_CHAT", "@fushkapraga")     # «Прага фушки на вже»
+
+# Підпис під кожним постом.
+FOOTER = {
+    "robota": "📲 Більше роботи — підпишись і перешли друзям! 👉 t.me/pragarobotacz",
+    "fushky": "📲 Більше фушок — підпишись і перешли друзям! 👉 t.me/fushkapraga",
+}
+
+# Фільтри оплати.
+MIN_HOURLY_ROBOTA = 250   # Kč/год для «Прага робота»
+MIN_HOURLY_FUSHKY = 150   # Kč/год для фушок (якщо оплата вказана; без оплати — теж беремо)
+HOURS_PER_MONTH = 168     # перерахунок місячної зарплати в погодинну
+
+# Скільки постів за один запуск максимум (щоб не спамити).
+MAX_POSTS_PER_RUN = {"robota": 3, "fushky": 3}
+
+# Нічна тиша за празьким часом: о цій порі нічого не публікуємо.
+QUIET_FROM, QUIET_TO = 23, 7
+
+# Наскільки старі оголошення ще беремо.
+MAX_AGE_DAYS = 2
+
+# Публічні Telegram-канали з вакансіями (читаються без входу через t.me/s/...).
+TG_CHANNELS = [
+    "prace_praha",
+    "czech_rabota",
+    "praga_rabota",
+    "rabota_chehia",
+    "rabotavprage",
+    "rabota_praha",
+]
+
+# Telegram-групи (читаються тільки якщо задано TG_API_ID, TG_API_HASH, TG_SESSION — див. README).
+TG_GROUPS = [
+    "praha_rabota",
+    "prace_v_praze",
+    "prahaukraine",
+    "robota_chehia",
+]
+
+# Власні чати — їх ніколи не читаємо як джерело.
+OWN_CHATS = {"pragarobotacz", "fushkapraga"}
+
+HTTP_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+    "Accept-Language": "cs,uk;q=0.9,en;q=0.8",
+}

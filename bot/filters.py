@@ -1,0 +1,102 @@
+"""Визначення оплати, міста, типу (робота/фушка) і відсів скаму."""
+import hashlib
+import re
+
+from . import config
+
+PRAGUE = re.compile(r"\b(prah|praz|prag|прага|празі|праге|праги|прагу|прагою)", re.I)
+
+ABROAD = re.compile(
+    r"(zahrani[čc]|n[ěe]mecko|n[ée]mecku|nizozem|holand|rakousk|polsko|slovensko|"
+    r"німеччин|германи|польщ|польш|нідерланд|голланд|австрі|австри|словаччин|"
+    r"germany|netherlands|poland|austria|hambur|mnichov|berl[íi]n|v[íi]de[ňn]|dr[áa]ž[ďd]an|"
+    r"гамбург|мюнхен|берлін|берлин|відень|вена|варшав)",
+    re.I,
+)
+
+SCAM = re.compile(
+    r"(p[řr]edplat|z[áa]loh[au] (za|na) |poplat(ek|ky) za|zaplat[íi]te|"
+    r"передоплат|предоплат|оплат\w* за (навчання|оформлення|документ|візу|вакансі)|"
+    r"плат\w* за (оформлення|візу|документ)|віза за гроші|"
+    r"crypto|krypto|крипт|invest|інвест|инвест|forex|onlyfans|eskort|escort|erotic|erotick|"
+    r"webcam|вебкам|модел\w* для (фото|відео)|sex|секс|"
+    r"pr[áa]ce z domova|робота з дому|работа из дома|пасивн\w* дохід|пассивн\w* доход|"
+    r"telegram-?бот.*заробіт|казино|casino|ставк[иі] на спорт)",
+    re.I,
+)
+
+FUSHKA = re.compile(
+    r"(brig[áa]d|v[ýy]pomoc|jednor[áa]zov|dnes |z[íi]tra|v[íi]kend|st[ěe]hov|na p[áa]r hodin|\bdpp\b|"
+    r"фушк|подработ|підробіт|разов|на день|на вихідн|на выходн|сьогодні|сегодня|завтра|"
+    r"переїзд|переезд|на пару годин|на пару часов|терміново|срочно|на вже|на зміну|на смену)",
+    re.I,
+)
+
+# Слова, що точно означають фушку, навіть якщо вони лише в тексті.
+FUSHKA_STRONG = re.compile(r"(фушк|подработ|підробіт|jednor[áa]zov[áa] (pr[áa]ce|brig)|na jeden den|на один день)", re.I)
+
+_NUM = r"(\d{1,3}(?:[  .,]\d{3})+|\d+)"
+_CUR = r"(?:kč|kc|czk|крон\w*|kron\w*|кч|,-)"
+HOURLY = re.compile(
+    _NUM + r"\s*(?:\+\s*)?" + _CUR + r"?\s*(?:/|за|na|per|в|за 1)\s*"
+    r"(?:h\b|hod|hodin|год|час|hour|godz)",
+    re.I,
+)
+MONTHLY = re.compile(_NUM + r"\s*(?:[–-]\s*" + _NUM + r"\s*)?" + _CUR, re.I)
+
+
+def _to_int(s: str) -> int:
+    return int(re.sub(r"[  .,]", "", s))
+
+
+def _first_num(s: str) -> int:
+    m = re.search(_NUM, s)
+    return _to_int(m.group(1)) if m else 0
+
+
+def hourly_rate(text: str) -> int | None:
+    """Найбільша погодинна ставка, яку вдалося знайти в тексті (Kč/год), або None."""
+    best = None
+    for m in HOURLY.finditer(text):
+        v = _to_int(m.group(1))
+        if 80 <= v <= 2000:
+            best = max(best or 0, v)
+    if best:
+        return best
+    for m in MONTHLY.finditer(text):
+        vals = [_to_int(g) for g in m.groups() if g]
+        v = max(vals)
+        if 15000 <= v <= 300000:          # місячна зарплата
+            best = max(best or 0, round(v / config.HOURS_PER_MONTH))
+        elif 120 <= v <= 1500:            # число біля «Kč» без «/год» — найімовірніше ставка за годину
+            best = max(best or 0, v)
+    return best
+
+
+def classify(item) -> str | None:
+    """Повертає 'robota', 'fushky' або None (не публікувати)."""
+    text = f"{item.title}\n{item.pay_text}\n{item.text}\n{item.location}"
+    if not PRAGUE.search(text):
+        return None
+    if ABROAD.search(f"{item.title}\n{item.location}"):
+        return None
+    if SCAM.search(text):
+        return None
+    rate = item.rate if item.rate is not None else hourly_rate(text)
+    item.rate = rate
+    monthly_pay = bool(re.search(r"(měsíc|mesic|/měs|на місяць|в місяць|в месяц|month)", item.pay_text + item.title, re.I)) \
+        or (rate is not None and item.pay_text and _first_num(item.pay_text) >= 15000)
+    is_fushka = item.kind == "fushky" or FUSHKA.search(item.title) or FUSHKA_STRONG.search(text)
+    if is_fushka and not (monthly_pay and item.kind != "fushky"):
+        if rate is not None and rate < config.MIN_HOURLY_FUSHKY:
+            return None
+        return "fushky"
+    if rate is not None and rate >= config.MIN_HOURLY_ROBOTA:
+        return "robota"
+    return None
+
+
+def fingerprint(text: str) -> str:
+    """Відбиток тексту — щоб одне оголошення з різних каналів не йшло двічі."""
+    norm = re.sub(r"[^\w]+", "", text.lower())[:160]
+    return hashlib.sha1(norm.encode()).hexdigest()[:16]

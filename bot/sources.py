@@ -1,0 +1,204 @@
+"""Джерела оголошень. Кожне повертає список Item; помилка одного джерела не зупиняє інші."""
+import os
+import re
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+
+import requests
+from bs4 import BeautifulSoup
+
+from . import config
+
+
+@dataclass
+class Item:
+    uid: str                 # унікальний id: "<джерело>:<id>"
+    source: str              # назва джерела для підпису
+    title: str
+    text: str = ""
+    location: str = ""
+    url: str = ""
+    pay_text: str = ""
+    rate: int | None = None  # Kč/год, якщо відомо
+    kind: str | None = None  # 'fushky', якщо джерело точно про фушки
+    date: datetime | None = None
+    extra: dict = field(default_factory=dict)
+
+
+def _get(url: str) -> BeautifulSoup:
+    r = requests.get(url, headers=config.HTTP_HEADERS, timeout=30)
+    r.raise_for_status()
+    return BeautifulSoup(r.text, "lxml")
+
+
+def _clean(s: str) -> str:
+    return re.sub(r"[ \t ]+", " ", re.sub(r"\n{3,}", "\n\n", s or "")).strip()
+
+
+def _fresh(d: datetime | None) -> bool:
+    if d is None:
+        return True
+    return datetime.now(timezone.utc) - d <= timedelta(days=config.MAX_AGE_DAYS)
+
+
+# ---------------------------------------------------------------- Bazoš
+BAZOS_URLS = [
+    ("https://prace.bazos.cz/?hledat=&rubriky=prace&hlokalita=11000&humkreis=25", None),
+    ("https://prace.bazos.cz/20/?hledat=&rubriky=prace&hlokalita=11000&humkreis=25", None),
+    ("https://www.bazos.cz/search.php?hledat=brig%C3%A1da&rubriky=prace&hlokalita=11000&humkreis=25", "fushky"),
+]
+
+
+def bazos() -> list[Item]:
+    out = []
+    for url, kind in BAZOS_URLS:
+        try:
+            s = _get(url)
+        except Exception as e:  # noqa: BLE001
+            print(f"  ! Bazoš {url}: {e}")
+            continue
+        for d in s.select("div.inzeraty"):
+            a = d.select_one("h2.nadpis a")
+            if not a:
+                continue
+            m = re.search(r"/inzerat/(\d+)/", a["href"])
+            if not m:
+                continue
+            date = None
+            dm = re.search(r"\[(\d{1,2})\.(\d{1,2})\.\s*(\d{4})\]", d.get_text())
+            if dm:
+                date = datetime(int(dm[3]), int(dm[2]), int(dm[1]), 12, tzinfo=timezone.utc)
+            price = _clean(d.select_one(".inzeratycena").get_text(" ") if d.select_one(".inzeratycena") else "")
+            loc = _clean(d.select_one(".inzeratylok").get_text(" ") if d.select_one(".inzeratylok") else "")
+            out.append(Item(
+                uid=f"bazos:{m[1]}",
+                source="Bazoš",
+                title=_clean(a.get_text()),
+                text=_clean(d.select_one(".popis").get_text("\n") if d.select_one(".popis") else ""),
+                location=re.sub(r"\s*\d{3} \d{2}$", "", loc),
+                url="https://prace.bazos.cz" + a["href"] if a["href"].startswith("/") else a["href"],
+                pay_text=price if re.search(r"\d", price) else "",
+                kind=kind,
+                date=date,
+            ))
+    return [i for i in out if _fresh(i.date)]
+
+
+# ---------------------------------------------------------------- Prace.cz
+PRACE_URLS = [
+    ("https://www.prace.cz/nabidky/praha/", None),
+    ("https://www.prace.cz/nabidky/brigady/praha/", "fushky"),
+]
+
+
+def prace_cz() -> list[Item]:
+    out = []
+    for url, kind in PRACE_URLS:
+        try:
+            s = _get(url)
+        except Exception as e:  # noqa: BLE001
+            print(f"  ! Prace.cz {url}: {e}")
+            continue
+        for art in s.select("article"):
+            a = art.select_one('a[data-testid="advert-link"]') or art.select_one("h2 a")
+            if not a:
+                continue
+            m = re.search(r"/nabidka/([\w-]+)/", a["href"])
+            if not m:
+                continue
+            for sv in art.select("svg, button"):
+                sv.decompose()
+            txt = _clean(art.get_text(" ", strip=True))
+            loc = re.search(r"Lokalita\s*:\s*(.+?)(?= Název firmy| Typ úvazku| Plat|$)", txt)
+            firm = re.search(r"Název firmy\s*:\s*(.+?)(?= Typ úvazku| Plat|$)", txt)
+            pay = re.search(r"Plat\s*:\s*(.+?Kč(?:/\w+)?)", txt)
+            if kind == "fushky" and not (pay and "hod" in pay[1]):
+                continue  # фушка без погодинної оплати — швидше офісна підробітка, пропускаємо
+            out.append(Item(
+                uid=f"prace:{m[1]}",
+                source="Prace.cz",
+                title=_clean(a.get_text()),
+                text=f"Firma: {firm[1]}" if firm else "",
+                location=loc[1] if loc else "",
+                url="https://www.prace.cz" + a["href"].split("?")[0],
+                pay_text=pay[1] if pay else "",
+                kind=kind,
+            ))
+    return out
+
+
+# ---------------------------------------------------------------- Telegram, публічні канали
+def tg_channels() -> list[Item]:
+    out = []
+    for ch in config.TG_CHANNELS:
+        if ch.lower() in config.OWN_CHATS:
+            continue
+        try:
+            s = _get(f"https://t.me/s/{ch}")
+        except Exception as e:  # noqa: BLE001
+            print(f"  ! t.me/{ch}: {e}")
+            continue
+        for m in s.select(".tgme_widget_message")[-20:]:
+            post = m.get("data-post")
+            t = m.select_one(".tgme_widget_message_text")
+            if not post or not t:
+                continue
+            text = _clean(t.get_text("\n"))
+            if len(text) < 40:
+                continue
+            tm = m.select_one("time[datetime]")
+            date = datetime.fromisoformat(tm["datetime"]) if tm else None
+            lines = [ln for ln in text.split("\n") if ln.strip()]
+            out.append(Item(
+                uid=f"tg:{post}",
+                source=f"Telegram @{ch}",
+                title=lines[0][:120],
+                text="\n".join(lines[1:]),
+                url=f"https://t.me/{post}",
+                date=date,
+            ))
+    return [i for i in out if _fresh(i.date)]
+
+
+# ---------------------------------------------------------------- Telegram, групи (через акаунт)
+def tg_groups() -> list[Item]:
+    api_id, api_hash, session = (os.getenv(k) for k in ("TG_API_ID", "TG_API_HASH", "TG_SESSION"))
+    if not (api_id and api_hash and session):
+        print("  (групи Telegram пропущено: немає TG_API_ID / TG_API_HASH / TG_SESSION)")
+        return []
+    from telethon.sync import TelegramClient
+    from telethon.sessions import StringSession
+
+    out = []
+    since = datetime.now(timezone.utc) - timedelta(days=config.MAX_AGE_DAYS)
+    with TelegramClient(StringSession(session), int(api_id), api_hash) as client:
+        for g in config.TG_GROUPS:
+            if g.lower() in config.OWN_CHATS:
+                continue
+            try:
+                for msg in client.iter_messages(g, limit=60):
+                    if msg.date < since:
+                        break
+                    text = _clean(msg.message or "")
+                    if len(text) < 40:
+                        continue
+                    lines = [ln for ln in text.split("\n") if ln.strip()]
+                    out.append(Item(
+                        uid=f"tgg:{g}/{msg.id}",
+                        source=f"Telegram @{g}",
+                        title=lines[0][:120],
+                        text="\n".join(lines[1:]),
+                        url=f"https://t.me/{g}/{msg.id}",
+                        date=msg.date,
+                    ))
+            except Exception as e:  # noqa: BLE001
+                print(f"  ! група {g}: {e}")
+    return out
+
+
+ALL = {
+    "bazos": bazos,
+    "prace_cz": prace_cz,
+    "tg_channels": tg_channels,
+    "tg_groups": tg_groups,
+}
