@@ -214,9 +214,12 @@ def enrich(item: Item) -> None:
                 item.text = _clean(d.get_text("\n"))
         elif item.uid.startswith("prace:"):
             s = _get(item.url)
+            dm = re.search(r'"datePosted"\s*:\s*"([^"]+)"', str(s))
             for x in s(["script", "style", "svg"]):
                 x.decompose()
             t = s.get_text("\n", strip=True)
+            if dm:
+                item.date = datetime.fromisoformat(dm.group(1))
             m = re.search(r"Kontaktní údaje\n(.+?)\nOdpovědět", t, re.S)
             if m:
                 item.extra["contact_block"] = m.group(1)

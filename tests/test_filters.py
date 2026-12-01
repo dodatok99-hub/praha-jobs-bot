@@ -31,3 +31,15 @@ def test_contacts():
     assert contacts.extract("тільки опис") == []
     assert contacts.extract("", links=["https://t.me/praga_rabota", "https://t.me/petro_cz"], skip_users={"praga_rabota"}) == ["@petro_cz"]
     assert "#" not in contacts.strip_noise("Робота\n#job\n#Czech")
+
+
+def test_freshness():
+    from datetime import datetime, timedelta, timezone
+    from bot.__main__ import fresh_enough
+    now = datetime.now(timezone.utc)
+    f = lambda uid, d: Item(uid=uid, source="t", title="x", date=d)
+    assert fresh_enough(f("tg:a/1", now - timedelta(hours=20)), "fushky")
+    assert not fresh_enough(f("tg:a/1", now - timedelta(hours=30)), "fushky")
+    assert fresh_enough(f("tg:a/1", now - timedelta(days=4)), "robota")
+    assert not fresh_enough(f("tg:a/1", now - timedelta(days=7)), "robota")
+    assert not fresh_enough(f("prace:x", None), "robota")

@@ -19,13 +19,22 @@ DRY = os.getenv("DRY_RUN") == "1"
 PRG = ZoneInfo("Europe/Prague")
 
 
-def is_today(item) -> bool:
-    """Оголошення опубліковане сьогодні за празьким часом (без дати — не вважаємо сьогоднішнім)."""
+def fushka_fresh(item) -> bool:
+    """Фушка не старша за добу. У Bazoš лише дата без часу — тоді сьогодні або вчора (за Прагою)."""
     if item.date is None:
         return False
-    if item.uid.startswith("bazos:"):  # у Bazoš лише дата без часу
-        return item.date.date() == datetime.now(PRG).date()
-    return item.date.astimezone(PRG).date() == datetime.now(PRG).date()
+    if item.uid.startswith("bazos:"):
+        return (datetime.now(PRG).date() - item.date.date()).days <= 1
+    return datetime.now(timezone.utc) - item.date <= timedelta(hours=config.FUSHKA_MAX_AGE_HOURS)
+
+
+def fresh_enough(item, target: str) -> bool:
+    """Фушки — не старші за добу; робота — не старша за MAX_AGE_DAYS. Без дати — не публікуємо."""
+    if item.date is None:
+        return False
+    if target == "fushky":
+        return fushka_fresh(item)
+    return datetime.now(timezone.utc) - item.date <= timedelta(days=config.MAX_AGE_DAYS, hours=12)
 
 
 def load_state() -> dict:
@@ -111,8 +120,8 @@ def main() -> int:
             target = filters.classify(it)
             if not target:
                 continue
-            if target == "fushky" and not is_today(it):
-                continue  # фушки — лише ті, що з'явились сьогодні
+            if it.date is not None and not fresh_enough(it, target):
+                continue  # дата вже відома й не підходить
             st["prints"][fp] = stamp
             queue[target].append(it)
             taken += 1
@@ -136,6 +145,9 @@ def main() -> int:
         while mixed and len(ready) < limit:
             it = mixed.pop(0)
             sources.enrich(it)
+            if not fresh_enough(it, target):
+                print(f"  не свіже, пропущено: {it.title[:60]}")
+                continue
             found = contacts.extract(
                 f"{it.text}\n{it.extra.get('contact_block', '')}",
                 links=it.extra.get("links"),
