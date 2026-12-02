@@ -64,7 +64,7 @@ def fmt(item, target: str, contact_list: list[str]) -> str:
     body = _cut(contacts.strip_noise(item.text), 700)
 
     title_uk = body_uk = None
-    if translate.is_czech(f"{title}\n{body}"):
+    if config.TRANSLATE and translate.is_czech(f"{title}\n{body}"):
         title_uk = translate.to_ukrainian(title)
         body_uk = translate.to_ukrainian(body) if body else ""
         if title_uk is None or body_uk is None:
