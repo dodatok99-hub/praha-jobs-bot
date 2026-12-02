@@ -43,3 +43,12 @@ def test_freshness():
     assert fresh_enough(f("tg:a/1", now - timedelta(days=4)), "robota")
     assert not fresh_enough(f("tg:a/1", now - timedelta(days=7)), "robota")
     assert not fresh_enough(f("prace:x", None), "robota")
+
+
+def test_regular_job_is_not_fushka():
+    t = ("Do Odpady-Janeček s.r.o. hledáme zkušeného řidiče na brigádu podle potřeby. "
+         "Směny domlouváme předem. Odměnu a podmínky brigády probereme po telefonu.")
+    assert filters.classify(it("🚛 Řidič C+E na občasnou výpomoc | Praha a okolí", t)) is None
+    assert filters.classify(it("Řidič C+E na občasnou výpomoc", t, pay="300 Kč/hod")) == "robota"
+    assert filters.classify(it("Stěhování zítra, Praha 5", "4 hodiny, výplata ihned", pay="250 Kč/hod")) == "fushky"
+    assert filters.classify(it("Фушка на завтра, переїзд", "Прага 4, оплата одразу", loc="")) == "fushky"

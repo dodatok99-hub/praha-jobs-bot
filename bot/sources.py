@@ -45,7 +45,7 @@ def _fresh(d: datetime | None) -> bool:
 BAZOS_URLS = [
     ("https://prace.bazos.cz/?hledat=&rubriky=prace&hlokalita=11000&humkreis=25", None),
     ("https://prace.bazos.cz/20/?hledat=&rubriky=prace&hlokalita=11000&humkreis=25", None),
-    ("https://www.bazos.cz/search.php?hledat=brig%C3%A1da&rubriky=prace&hlokalita=11000&humkreis=25", "fushky"),
+    ("https://www.bazos.cz/search.php?hledat=brig%C3%A1da&rubriky=prace&hlokalita=11000&humkreis=25", None),
 ]
 
 
@@ -87,7 +87,7 @@ def bazos() -> list[Item]:
 # ---------------------------------------------------------------- Prace.cz
 PRACE_URLS = [
     ("https://www.prace.cz/nabidky/praha/", None),
-    ("https://www.prace.cz/nabidky/brigady/praha/", "fushky"),
+    ("https://www.prace.cz/nabidky/brigady/praha/", None),
 ]
 
 
@@ -112,8 +112,6 @@ def prace_cz() -> list[Item]:
             loc = re.search(r"Lokalita\s*:\s*(.+?)(?= Název firmy| Typ úvazku| Plat|$)", txt)
             firm = re.search(r"Název firmy\s*:\s*(.+?)(?= Typ úvazku| Plat|$)", txt)
             pay = re.search(r"Plat\s*:\s*(.+?Kč(?:/\w+)?)", txt)
-            if kind == "fushky" and not (pay and "hod" in pay[1]):
-                continue  # фушка без погодинної оплати — швидше офісна підробітка, пропускаємо
             out.append(Item(
                 uid=f"prace:{m[1]}",
                 source="Prace.cz",

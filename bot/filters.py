@@ -25,15 +25,23 @@ SCAM = re.compile(
     re.I,
 )
 
+# Фушка = разова коротка робота: на сьогодні/завтра, на кілька годин, переїзд, оплата одразу.
 FUSHKA = re.compile(
-    r"(brig[áa]d|v[ýy]pomoc|jednor[áa]zov|dnes |z[íi]tra|v[íi]kend|st[ěe]hov|na p[áa]r hodin|\bdpp\b|"
-    r"фушк|подработ|підробіт|разов|на день|на вихідн|на выходн|сьогодні|сегодня|завтра|"
-    r"переїзд|переезд|на пару годин|на пару часов|терміново|срочно|на вже|на зміну|на смену)",
+    r"(jednor[áa]zov|\bdnes\b|z[íi]tra|na jeden den|na (p[áa]r|n[ěe]kolik) hodin|st[ěe]hov|"
+    r"v[ýy]plat\w* (ihned|hned|hotov|denn|na ruku|po sm[ěe]n|v hotovosti)|pen[íi]ze (ihned|hned|na ruku)|"
+    r"фушк|разов|на (один )?день|на пару (годин|часов)|на кілька годин|на несколько часов|"
+    r"сьогодні|сегодня|завтра|переїзд|переезд|"
+    r"оплат\w* (одразу|відразу|сразу|в кінці дня|в конце дня|щодня|каждый день|після зміни|после смены|на руки))",
     re.I,
 )
 
-# Слова, що точно означають фушку, навіть якщо вони лише в тексті.
-FUSHKA_STRONG = re.compile(r"(фушк|подработ|підробіт|jednor[áa]zov[áa] (pr[áa]ce|brig)|na jeden den|на один день)", re.I)
+# Ознаки звичайної (регулярної/довгострокової) роботи — це не фушка, навіть якщо є «brigáda».
+REGULAR = re.compile(
+    r"(dlouhodob|\bHPP\b|pln[ýy] [úu]vaz|zkr[áa]cen[ýy] [úu]vaz|podle pot[řr]eby|ob[čc]asn|pravideln|"
+    r"trval|nástup|smlouv|постійн|довгостроков|долгосрочн|офіційн\w* працевлашт|официальн\w* трудоустр|"
+    r"графік|график)",
+    re.I,
+)
 
 _NUM = r"(\d{1,3}(?:[  .,]\d{3})+|\d+)"
 _CUR = r"(?:kč|kc|czk|крон\w*|kron\w*|кч|,-)"
@@ -86,8 +94,8 @@ def classify(item) -> str | None:
     item.rate = rate
     monthly_pay = bool(re.search(r"(měsíc|mesic|/měs|на місяць|в місяць|в месяц|month)", item.pay_text + item.title, re.I)) \
         or (rate is not None and item.pay_text and _first_num(item.pay_text) >= 15000)
-    is_fushka = item.kind == "fushky" or FUSHKA.search(item.title) or FUSHKA_STRONG.search(text)
-    if is_fushka and not (monthly_pay and item.kind != "fushky"):
+    is_fushka = bool(FUSHKA.search(text)) and not REGULAR.search(text) and not monthly_pay
+    if is_fushka:
         if rate is not None and rate < config.MIN_HOURLY_FUSHKY:
             return None
         return "fushky"
