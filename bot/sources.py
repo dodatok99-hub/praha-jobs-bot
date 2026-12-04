@@ -146,7 +146,7 @@ def tg_channels() -> list[Item]:
                 continue
             tm = m.select_one("time[datetime]")
             date = datetime.fromisoformat(tm["datetime"]) if tm else None
-            lines = [ln for ln in text.split("\n") if ln.strip()]
+            lines = [ln for ln in text.split("\n") if re.search(r"\w{2,}", ln)]  # без рядків з одних емодзі
             links = [a.get("href", "") for a in t.select("a[href]")]
             out.append(Item(
                 uid=f"tg:{post}",
@@ -182,7 +182,7 @@ def tg_groups() -> list[Item]:
                     text = _clean(msg.message or "")
                     if len(text) < 40:
                         continue
-                    lines = [ln for ln in text.split("\n") if ln.strip()]
+                    lines = [ln for ln in text.split("\n") if re.search(r"\w{2,}", ln)]  # без рядків з одних емодзі
                     links = [getattr(e, "url", "") or "" for e, _ in (msg.get_entities_text() or [])]
                     sender = getattr(msg.sender, "username", None) if msg.sender else None
                     if sender:

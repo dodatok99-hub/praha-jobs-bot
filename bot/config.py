@@ -41,6 +41,7 @@ TG_CHANNELS = [
 
 # Telegram-групи (читаються тільки якщо задано TG_API_ID, TG_API_HASH, TG_SESSION — див. README).
 TG_GROUPS = [
+    "brigada_praha",      # «Приробіток Прага | Brigáda Praha» — живі фушки від людей
     "praha_rabota",
     "prace_v_praze",
     "prahaukraine",

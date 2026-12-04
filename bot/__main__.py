@@ -94,11 +94,16 @@ def fmt(item, target: str, contact_list: list[str]) -> str:
 def send(chat: str, text: str) -> bool:
     token = os.environ["TELEGRAM_BOT_TOKEN"]
     for _ in range(3):
-        r = requests.post(
-            f"https://api.telegram.org/bot{token}/sendMessage",
-            json={"chat_id": chat, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True},
-            timeout=30,
-        )
+        try:
+            r = requests.post(
+                f"https://api.telegram.org/bot{token}/sendMessage",
+                json={"chat_id": chat, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True},
+                timeout=30,
+            )
+        except requests.RequestException as ex:  # обрив зʼєднання — пробуємо ще раз, а не падаємо
+            print(f"  ! Telegram {chat}: {ex}")
+            time.sleep(5)
+            continue
         if r.ok:
             return True
         data = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
