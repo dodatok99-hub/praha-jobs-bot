@@ -23,7 +23,7 @@ TRANSLATE = False
 MAX_POSTS_PER_RUN = {"robota": 6, "fushky": 6}
 
 # Нічна тиша за празьким часом: о цій порі нічого не публікуємо.
-QUIET_FROM, QUIET_TO = 23, 7
+QUIET_FROM, QUIET_TO = 23, 5
 
 # Свіжість: робота — не старша за 5 днів, фушки — не старші за добу.
 MAX_AGE_DAYS = 5
