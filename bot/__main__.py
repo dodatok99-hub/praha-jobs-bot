@@ -38,11 +38,32 @@ def fresh_enough(item, target: str) -> bool:
     return datetime.now(timezone.utc) - item.date <= timedelta(days=config.MAX_AGE_DAYS, hours=12)
 
 
+def _dump_item(it) -> dict:
+    d = dict(it.__dict__)
+    d["date"] = it.date.isoformat() if it.date else None
+    d["extra"] = {k: (sorted(v) if isinstance(v, set) else v) for k, v in it.extra.items()}
+    return d
+
+
+def _load_item(d: dict):
+    d = dict(d)
+    d["date"] = datetime.fromisoformat(d["date"]) if d.get("date") else None
+    extra = d.get("extra") or {}
+    if "skip_users" in extra:
+        extra["skip_users"] = set(extra["skip_users"])
+    d["extra"] = extra
+    return sources.Item(**d)
+
+
 def load_state() -> dict:
     try:
-        return json.loads(STATE.read_text())
+        st = json.loads(STATE.read_text())
     except (FileNotFoundError, json.JSONDecodeError):
-        return {"ids": {}, "prints": {}}
+        st = {}
+    st.setdefault("ids", {})
+    st.setdefault("prints", {})
+    st.setdefault("pending", {"robota": [], "fushky": []})
+    return st
 
 
 def save_state(st: dict) -> None:
@@ -116,17 +137,33 @@ def send(chat: str, text: str) -> bool:
     return False
 
 
+def _save_pending(st: dict, queue: dict) -> None:
+    """Зберігає чергу, відкидаючи вже несвіже. Без дати — лишаємо (перевіримо при публікації)."""
+    for t, items in queue.items():
+        keep = [i for i in items if i.date is None or fresh_enough(i, t)]
+        seen, uniq = set(), []
+        for i in keep:
+            if i.uid not in seen:
+                seen.add(i.uid)
+                uniq.append(i)
+        st["pending"][t] = [_dump_item(i) for i in uniq[:300]]
+
+
 def main() -> int:
     now_prg = datetime.now(ZoneInfo("Europe/Prague"))
-    if not DRY and not POST_ALL and not os.getenv("FORCE") and (now_prg.hour >= config.QUIET_FROM or now_prg.hour < config.QUIET_TO):
-        print(f"Нічна тиша ({now_prg:%H:%M} Прага) — пропускаю.")
-        return 0
-    if not DRY and not os.getenv("TELEGRAM_BOT_TOKEN"):
+    night = (not DRY and not POST_ALL and not os.getenv("FORCE")
+             and (now_prg.hour >= config.QUIET_FROM or now_prg.hour < config.QUIET_TO))
+    if night:
+        print(f"Нічна тиша ({now_prg:%H:%M} Прага) — лише збираю, опублікую зранку.")
+    elif not DRY and not os.getenv("TELEGRAM_BOT_TOKEN"):
         print("Немає TELEGRAM_BOT_TOKEN"); return 1
 
     st = load_state()
     stamp = datetime.now(timezone.utc).isoformat()
-    queue = {"robota": [], "fushky": []}
+    # спершу — те, що знайдено раніше й ще не опубліковано (нічні знахідки, залишки ліміту)
+    queue = {t: [_load_item(d) for d in st["pending"].get(t, [])] for t in ("robota", "fushky")}
+    if any(queue.values()):
+        print(f"З черги: робота {len(queue['robota'])}, фушки {len(queue['fushky'])}")
 
     for name, fn in sources.ALL.items():
         try:
@@ -152,7 +189,14 @@ def main() -> int:
             taken += 1
         print(f"[{name}] знайдено {len(items)}, підходить нових {taken}")
 
+    if night:
+        _save_pending(st, queue)
+        save_state(st)
+        print(f"У черзі на ранок: робота {len(st['pending']['robota'])}, фушки {len(st['pending']['fushky'])}")
+        return 0
+
     posted = 0
+    pending = {"robota": [], "fushky": []}
     for target, items in queue.items():
         chat = config.ROBOTA_CHAT if target == "robota" else config.FUSHKY_CHAT
         # чергуємо джерела, свіжіші — першими
@@ -195,14 +239,12 @@ def main() -> int:
             if send(chat, text):
                 posted += 1
                 time.sleep(3)
-        rest = mixed
-        for it in rest:  # не встигли — опублікуємо наступного запуску
-            st["ids"].pop(it.uid, None)
-            st["prints"].pop(filters.fingerprint(it.title + it.text), None)
-        if rest:
-            print(f"{target}: ще {len(rest)} підходящих чекають наступного запуску")
+        pending[target] = mixed  # не встигли — опублікуємо наступного запуску
+        if mixed:
+            print(f"{target}: ще {len(mixed)} підходящих чекають наступного запуску")
 
     if not DRY:
+        _save_pending(st, pending)
         save_state(st)
     print(f"Опубліковано: {posted}")
     return 0
