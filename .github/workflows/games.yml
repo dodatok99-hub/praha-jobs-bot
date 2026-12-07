@@ -1,0 +1,45 @@
+name: Безкоштовні ігри (@freegameshunter)
+
+on:
+  schedule:
+    - cron: "37 * * * *"     # щогодини; знижки — лише вдень, дайджест — у неділю
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Тест: нічого не публікувати, лише показати пости в журналі"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: games-bot
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install requests==2.32.3
+      - name: Пошук і публікація ігор
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          GAMES_CHAT: ${{ vars.GAMES_CHAT || '@freegameshunter' }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+        run: python -m games
+      - name: Зберегти, що вже опубліковано
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/games_seen.json 2>/dev/null || true
+          git diff --cached --quiet && exit 0
+          git commit -m "state: ігри — оновлено список опублікованого"
+          for i in 1 2 3; do git pull --rebase -q && git push && exit 0; sleep 5; done
+          exit 1
