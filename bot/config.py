@@ -48,6 +48,18 @@ TG_GROUPS = [
     "robota_chehia",
 ]
 
+# Автопошук публічних груп і каналів через акаунт Telegram (раз на добу).
+TG_SEARCH_QUERIES = [
+    "фушки прага", "фушка прага", "робота прага", "работа прага", "подработка прага",
+    "підробіток прага", "вакансії прага", "робота чехія", "работа чехия", "фушки чехія",
+    "brigáda praha", "brigády praha", "práce praha", "prace praha ukrajinci", "praha job",
+]
+# Назва знайденого чату має містити місто/країну І тему роботи.
+TG_TITLE_PLACE = r"(праг|praha|prague|praze|prag|чех|czech|česk|cesk|\bcz\b)"
+TG_TITLE_TOPIC = r"(робот|работ|фушк|brig|pr[áa]c|job|вакан|підробіт|подработ|заробіт|заработ|приробіт)"
+TG_MAX_CHATS = 40           # скільки чатів читати максимум
+TG_MESSAGES_PER_CHAT = 40   # скільки останніх повідомлень з кожного
+
 # Власні чати — їх ніколи не читаємо як джерело.
 OWN_CHATS = {"pragarobotacz", "fushkapraga"}
 

@@ -1,6 +1,9 @@
 """Джерела оголошень. Кожне повертає список Item; помилка одного джерела не зупиняє інші."""
+import json
+import time
 import os
 import re
+from pathlib import Path
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
@@ -161,6 +164,52 @@ def tg_channels() -> list[Item]:
 
 
 # ---------------------------------------------------------------- Telegram, групи (через акаунт)
+TG_CHATS_FILE = Path(__file__).resolve().parent.parent / "state" / "tg_chats.json"
+
+
+def _discover_chats(client) -> list[str]:
+    """Раз на добу шукає публічні групи/канали з роботою в Празі. Нікуди не вступає."""
+    from telethon import functions
+    from telethon.errors import FloodWaitError
+
+    try:
+        cached = json.loads(TG_CHATS_FILE.read_text())
+        age = datetime.now(timezone.utc) - datetime.fromisoformat(cached["updated"])
+        if age < timedelta(hours=24) and cached.get("chats"):
+            return cached["chats"]
+    except (FileNotFoundError, json.JSONDecodeError, KeyError, ValueError):
+        cached = {}
+
+    place, topic = re.compile(config.TG_TITLE_PLACE, re.I), re.compile(config.TG_TITLE_TOPIC, re.I)
+    found: dict[str, int] = {}
+    for q in config.TG_SEARCH_QUERIES:
+        try:
+            res = client(functions.contacts.SearchRequest(q=q, limit=50))
+        except FloodWaitError as e:
+            print(f"  ! пошук чатів: Telegram просить зачекати {e.seconds} с — беру те, що вже знайшов")
+            break
+        except Exception as e:  # noqa: BLE001
+            print(f"  ! пошук «{q}»: {e}")
+            continue
+        for ch in res.chats:
+            uname = getattr(ch, "username", None)
+            title = getattr(ch, "title", "") or ""
+            if not uname or uname.lower() in config.OWN_CHATS:
+                continue
+            if place.search(title + " " + uname) and topic.search(title + " " + uname):
+                found[uname] = max(found.get(uname, 0), getattr(ch, "participants_count", 0) or 0)
+        time.sleep(2)
+
+    chats = [u for u, _ in sorted(found.items(), key=lambda x: -x[1])]
+    if not chats:
+        return cached.get("chats", [])
+    TG_CHATS_FILE.parent.mkdir(exist_ok=True)
+    TG_CHATS_FILE.write_text(json.dumps(
+        {"updated": datetime.now(timezone.utc).isoformat(), "chats": chats}, ensure_ascii=False, indent=1) + "\n")
+    print(f"  знайдено чатів з роботою: {len(chats)}")
+    return chats
+
+
 def tg_groups() -> list[Item]:
     api_id, api_hash, session = (os.getenv(k) for k in ("TG_API_ID", "TG_API_HASH", "TG_SESSION"))
     if not (api_id and api_hash and session):
@@ -172,17 +221,20 @@ def tg_groups() -> list[Item]:
     out = []
     since = datetime.now(timezone.utc) - timedelta(days=config.MAX_AGE_DAYS)
     with TelegramClient(StringSession(session), int(api_id), api_hash) as client:
-        for g in config.TG_GROUPS:
-            if g.lower() in config.OWN_CHATS:
-                continue
+        chats = list(dict.fromkeys(config.TG_GROUPS + _discover_chats(client)))
+        chats = [c for c in chats if c.lower() not in config.OWN_CHATS][: config.TG_MAX_CHATS]
+        print(f"  читаю Telegram-чатів: {len(chats)}")
+        for g in chats:
             try:
-                for msg in client.iter_messages(g, limit=60):
+                for msg in client.iter_messages(g, limit=config.TG_MESSAGES_PER_CHAT):
                     if msg.date < since:
                         break
                     text = _clean(msg.message or "")
                     if len(text) < 40:
                         continue
                     lines = [ln for ln in text.split("\n") if re.search(r"\w{2,}", ln)]  # без рядків з одних емодзі
+                    if not lines:
+                        continue
                     links = [getattr(e, "url", "") or "" for e, _ in (msg.get_entities_text() or [])]
                     sender = getattr(msg.sender, "username", None) if msg.sender else None
                     if sender:
@@ -197,7 +249,8 @@ def tg_groups() -> list[Item]:
                         date=msg.date,
                     ))
             except Exception as e:  # noqa: BLE001
-                print(f"  ! група {g}: {e}")
+                print(f"  ! чат {g}: {e}")
+            time.sleep(1)
     return out
 
 
