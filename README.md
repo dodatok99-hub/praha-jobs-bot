@@ -1,4 +1,4 @@
-# Praha Jobs Bot
+# Praha Jobs Bot — «робота бот» і «гейм бот»
 
 Щогодини шукає вакансії та фушки в Празі й публікує їх через @robota_fushka_praga_bot:
 
@@ -42,9 +42,9 @@ Actions → «Пошук вакансій» → Run workflow (галочка «�
 
 `state/seen.json` — список уже переглянутих оголошень; бот оновлює його сам після кожного запуску.
 
-## 🎮 Free Games Hunter (@freegameshunter)
+## 🎮 Гейм бот — Free Games Hunter (@freegameshunter)
 
-Окремий бот у папці `games/`, свій розклад (`.github/workflows/games.yml`, щогодини о :37)
+Окремий бот («гейм бот») у папці `games/`, свій розклад (`.github/workflows/games.yml`, щогодини о :37)
 і свій список опублікованого (`state/games_seen.json`) — з вакансіями не перетинається.
 Той самий токен `TELEGRAM_BOT_TOKEN`, пости англійською.
 
@@ -54,4 +54,4 @@ Actions → «Пошук вакансій» → Run workflow (галочка «�
 - **Знижки** (CheapShark, Steam): від −75%, рейтинг ≥80% і ≥2000 відгуків; до 3 на день, лише 9:00–21:00 UTC.
 - **Дайджест** «Free this week»: щонеділі ~16:00 UTC.
 
-Тест без публікації: Actions → «Безкоштовні ігри» → Run workflow → dry_run.
+Тест без публікації: Actions → «Гейм бот» → Run workflow → dry_run.
