@@ -23,7 +23,9 @@
 "bazos:226214123": "2026-12-01T19:28:26.492395+00:00",
 "bazos:226219286": "2026-12-01T19:28:26.492395+00:00",
 "bazos:226220926": "2026-12-01T19:28:26.492395+00:00",
+"bazos:226292170": "2026-12-07T20:55:11.333553+00:00",
 "bazos:226296491": "2026-12-01T22:19:33.042314+00:00",
+"bazos:226314039": "2026-12-07T20:55:11.333553+00:00",
 "bazos:226348892": "2026-12-02T07:15:08.771346+00:00",
 "bazos:226502260": "2026-12-01T19:28:26.492395+00:00",
 "bazos:226503371": "2026-12-01T19:28:26.492395+00:00",
@@ -54,6 +56,7 @@
 "bazos:226948941": "2026-12-01T19:28:26.492395+00:00",
 "bazos:226950188": "2026-12-01T19:28:26.492395+00:00",
 "bazos:226967062": "2026-12-01T19:28:26.492395+00:00",
+"bazos:226967530": "2026-12-07T20:55:11.333553+00:00",
 "bazos:226981634": "2026-12-07T08:44:24.045263+00:00",
 "bazos:227010317": "2026-12-01T22:19:33.042314+00:00",
 "bazos:227047176": "2026-12-04T21:52:26.004382+00:00",
@@ -159,6 +162,7 @@
 "prace:0f7fc778-2593-4549-ad57-0ab5a8a1d1bc": "2026-12-06T12:56:36.421009+00:00",
 "prace:0f8e5754-3611-42ad-b697-3530dfdfb101": "2026-12-07T06:13:03.660569+00:00",
 "prace:1133d6c6-7373-465f-945c-1badfa56b8c1": "2026-12-04T20:11:14.371808+00:00",
+"prace:116f841e-31d3-4c0e-a417-c29353e11e7a": "2026-12-07T20:55:11.333553+00:00",
 "prace:11823535-d3a4-461a-ae51-1d7d2fdc550e": "2026-12-06T09:52:58.683845+00:00",
 "prace:11eb27f6-62bf-42ab-8394-fda527498ddb": "2026-12-07T13:12:18.861686+00:00",
 "prace:12049db5-c7d7-46a2-93da-859e45ad98c7": "2026-12-04T17:08:05.823983+00:00",
@@ -271,6 +275,7 @@
 "prace:441d1bf4-48d2-4504-8290-15c2f79d8f5f": "2026-12-07T06:13:03.660569+00:00",
 "prace:44466f7a-42fd-4d3b-8a30-c5f894505f61": "2026-12-04T15:05:58.457712+00:00",
 "prace:4485b39b-e97c-4771-a3db-cb03245dbec8": "2026-12-07T18:02:11.760261+00:00",
+"prace:4545ffad-ba75-4a6d-a07a-48b53e236bdc": "2026-12-07T20:55:11.333553+00:00",
 "prace:45e7ba17-1d50-49f8-a14b-314d5fc48b13": "2026-12-07T11:57:44.309794+00:00",
 "prace:46c4c31b-5ca5-42a6-a0c5-66a7843bc801": "2026-12-07T15:03:42.367819+00:00",
 "prace:46f60552-8c2e-480e-96a2-a54ab3d05ba0": "2026-12-04T15:05:58.457712+00:00",
@@ -299,6 +304,7 @@
 "prace:4fc050eb-838d-43c6-8a16-899c2802cda4": "2026-12-02T07:15:08.771346+00:00",
 "prace:4ffbd830-5529-4f9f-94dd-1f9c8ae54f12": "2026-12-04T07:17:54.082196+00:00",
 "prace:505d33a9-c438-48ec-ac56-032ad8006c61": "2026-12-07T18:02:11.760261+00:00",
+"prace:511afe45-9da0-4010-b0dd-5dbe1934583b": "2026-12-07T20:55:11.333553+00:00",
 "prace:51825b2e-de95-41ae-8fbd-8f4097cbf7a8": "2026-12-07T10:18:16.061589+00:00",
 "prace:5225c60c-3e61-4aaf-9f19-11791e16da97": "2026-12-01T21:55:26.548318+00:00",
 "prace:522b311b-eaff-48ab-93dc-ff868aa10735": "2026-12-02T10:31:59.460582+00:00",
@@ -360,6 +366,7 @@
 "prace:6e17ef43-36e3-4cf6-94d6-922872f59ade": "2026-12-01T19:32:43.733761+00:00",
 "prace:6e76c765-9dff-4aaa-861c-0dc5136288a0": "2026-12-01T22:19:33.042314+00:00",
 "prace:6eab25fc-a1e9-4965-9b05-fba5808cfa34": "2026-12-02T10:31:59.460582+00:00",
+"prace:6ee2d78b-9db8-4c82-bb43-e0d45158aba6": "2026-12-07T20:55:11.333553+00:00",
 "prace:6f0d58fb-2e49-45d8-b36b-a7c7499e9545": "2026-12-07T08:44:24.045263+00:00",
 "prace:6f52b59c-4e80-4cb3-900b-342d8263f80a": "2026-12-05T20:49:49.453070+00:00",
 "prace:70175bac-4757-4ec9-9d24-1ae21540a473": "2026-12-04T15:05:58.457712+00:00",
@@ -505,6 +512,7 @@
 "prace:b41bd118-7b84-4e89-9360-41f0047fe966": "2026-12-06T16:47:08.393769+00:00",
 "prace:b42d9911-f713-44f7-bc0f-f2131ca84019": "2026-12-04T16:06:29.889516+00:00",
 "prace:b43d747e-9244-4a0c-8ef2-785783d4fed6": "2026-12-04T09:07:55.063691+00:00",
+"prace:b562c5e5-186d-4910-98c7-4bc5087ec122": "2026-12-07T20:55:11.333553+00:00",
 "prace:b5f5220c-9cc0-411e-9a59-da59cdf77a5f": "2026-12-02T15:21:02.010732+00:00",
 "prace:b6b2ca74-745e-4a10-ba09-ca45f7e813be": "2026-12-03T08:26:43.800408+00:00",
 "prace:b6b45aa6-d762-4365-9d19-19ed921b10b8": "2026-12-04T21:52:26.004382+00:00",
@@ -534,6 +542,7 @@
 "prace:c28f8ea6-693f-4fbd-bd0e-19ba9759f150": "2026-12-04T13:20:22.176402+00:00",
 "prace:c29d35f3-d524-40f3-ac28-b870ac55025d": "2026-12-05T09:54:35.470124+00:00",
 "prace:c33b3199-46f1-48ee-bf4e-039d38930df0": "2026-12-07T13:12:18.861686+00:00",
+"prace:c349b4e4-4554-4f6b-953c-d12e5645878f": "2026-12-07T20:55:11.333553+00:00",
 "prace:c462733e-95a7-4104-96d9-c793f21006cc": "2026-12-06T10:53:42.836637+00:00",
 "prace:c4ab4579-8dce-4e6e-a43d-c93aef055749": "2026-12-07T16:10:10.324747+00:00",
 "prace:c4ce2fb8-a4d4-41e3-bd6f-8bd09ace1d2a": "2026-12-07T08:44:24.045263+00:00",
@@ -576,6 +585,7 @@
 "prace:d43ccdad-7d5f-42a1-8cc4-69b69b9cc3d4": "2026-12-06T14:49:56.353603+00:00",
 "prace:d494b5b2-bfc0-4150-a8ae-eb8b69d0e91a": "2026-12-04T13:20:22.176402+00:00",
 "prace:d5d53fbe-d1e2-4279-8421-9451fc57c290": "2026-12-07T10:18:16.061589+00:00",
+"prace:d5dd186a-22c7-44f1-ad2f-f246a53ba9bb": "2026-12-07T20:55:11.333553+00:00",
 "prace:d640f26e-1198-4d69-b1dd-895f6f847111": "2026-12-06T17:45:31.370406+00:00",
 "prace:d670de55-47b7-4534-b6bc-203a88998519": "2026-12-04T19:03:54.240639+00:00",
 "prace:d73568ac-a8c8-4942-a442-e49d2ec20b5b": "2026-12-07T08:44:24.045263+00:00",
@@ -621,6 +631,7 @@
 "prace:eca532f5-ad31-49b9-9aff-a24ca8759e5e": "2026-12-05T14:07:06.979011+00:00",
 "prace:ed6563ce-82d7-4f62-87cc-aa46f7fba470": "2026-12-02T10:31:59.460582+00:00",
 "prace:ee57041f-8ea7-40ab-928b-2e6c02c8433b": "2026-12-03T11:21:49.116827+00:00",
+"prace:ee964d8c-a4dd-4c27-90ad-bd8eb2e4cf25": "2026-12-07T20:55:11.333553+00:00",
 "prace:ef13fadd-7b46-42d3-a44a-1eff21d14d99": "2026-12-01T19:28:26.492395+00:00",
 "prace:ef788ff6-f8d9-433c-84f3-31a2ad0b0cb0": "2026-12-02T07:15:08.771346+00:00",
 "prace:efd119ac-7eb4-4455-ac97-21534090b011": "2026-12-02T15:21:02.010732+00:00",
@@ -9242,199 +9253,6 @@
 "fushky": [],
 "robota": [
 {
-"date": "2026-12-03T20:15:57+00:00",
-"extra": {
-"links": [
-"",
-"",
-"",
-"",
-"https://www.prace.cz/nabidka/f41e95ba-84aa-4e0a-b852-8bc8f5ea4e0f/?rps=2077",
-"",
-"",
-"https://t.me/praha_cz_prace"
-],
-"skip_users": [
-"praha_cz_prace"
-]
-},
-"kind": null,
-"location": "",
-"pay_text": "",
-"rate": 298,
-"source": "Telegram @praha_cz_prace",
-"text": "💰 Ставка: 40 000–50 000 Kč/мес\n📍 Где: Praha\n🏢 PaN servis s.r.o.\nJsme PaN servis s.r.o., rodinná úklidová firma s více než třicetiletou historií. Do obchodního oddělení hledáme koordinátora. Zkušeného člověka, který převezme poptávku a vlastní ji, dokud nemáme podepsanou smlouvu nebo jasné ne od klienta. Nehledáme nikoho, kdo nabídku pošle a dál se o ni nestará.\n• Co u nás budete dělat\n• vést poptávky od prvního kontaktu až po podpis smlouvy\n• domlouvat s klienty prohlídky objektů a zjišťovat, co přesně potřebují\n• s vedoucí obchodního oddělení připravovat cenové nabídky a podklady do výběrových řízení podle našich kalkulací\n• po odeslání nabídky klientům volat: ověřit, že nabídka dorazila, zodpovědět dotazy, zjistit, jak se rozhodují, a domluvit další krok\n• hlídat termíny, odpovědi klientů a rozpracované nabídky, aby se na nic nezapomnělo\n• připravovat smlouvy a dodatky a předávat nové zakázky provozu\n• vést administrativu obchodního oddělení, tedy evidenci nabídek, korespondenci, úpravy cen u stávajících klientů a podklady pro vedení\nCo od Vás očekáváme\n• máte alespoň 3 roky praxe v obchodní administrativě, přípravě nabídek nebo koordinaci zakázek v B2B, ideálně ve službách, facility managementu nebo stavebnictví\n• pozice není vhodná pro absolventy ani jako první kancelářská práce. Naučíme vás naše postupy, ale řemeslo už musíte umět\n• telefonovat s klienty je pro vás běžná součást práce\n• jste pečliví a důslední, nabídka pro vás končí až rozhodnutím klienta\n• víte, jak funguje cesta od poptávky ke smlouvě, a nemusíme vám ji vysvětlovat\n• máte zkušenost s cenovými nabídkami nebo kalkulacemi a Excel běžně používáte v práci\n• píšete srozumitelně a bez chyb\n• výhodou je zkušenost s výběrovými řízeními, veřejnými zakázkami a řidičský průkaz sk. B\n• Co Vám můžeme nabídnout\n• práci na plný úvazek nebo na zkrácený úvazek na 6 hodin\n• hrubou mzdu 40 000 – 50 000 Kč podle zkušeností (za plný úvazek)\n• osobní ohodnocení podle výkonu\n• bonus za zakázku, kterou sami získáte\n• roční prémie podle výsledků firmy\n• HPP na dobu neurčitou, plný úvazek nebo zkrácený na 6 hodin denně\n• 5 týdnů dovolené a 3 sick days\n• mobilní telefon a notebook\n• vhodné i pro OZP, ale je nutná přítomnost na pracovišti\n• práci v kanceláři na Chodově, pár minut od metra C Opatov\n• stabilní rodinnou firmu s přímým kontaktem s vedením a možností převzít větší díl obchodu\n• nástup dohodou, ideálně co nejdříve\nV případě zájmu nán zašlete životopis a krátký motivační dopis. Pokud se Vám do měsíce neozveme, byl vybrán jiný uchazeč. Děkujeme za pochopení.\n🔗 Открыть объявление · prace.cz",
-"title": "💼 KOORDINÁTOR/KA OBCHODNÍHO ODDĚLENÍ",
-"uid": "tgg:praha_cz_prace/678",
-"url": "https://t.me/praha_cz_prace/678"
-},
-{
-"date": "2026-12-03T19:03:45+00:00",
-"extra": {
-"links": [
-"",
-"",
-"",
-"",
-"",
-"https://www.jenprace.cz/nabidka/554pqd/manazer-ka-nove-generace",
-"",
-"",
-"https://t.me/praha_cz_prace"
-],
-"skip_users": [
-"praha_cz_prace"
-]
-},
-"kind": null,
-"location": "",
-"pay_text": "",
-"rate": 1786,
-"source": "Telegram @praha_cz_prace",
-"text": "💰 Ставка: 150 000–300 000 Kč/мес\n📍 Где: Praha\n🏢 21 Consult Group s.r.o.\nO nás\nZase jsi scrolloval/a na sockách a vyběhl na tebe citát: \"Strach, kterému se nepostavíš, se stane tvým limitem.\"\nA ty jsi možná jen přikývl/a. Protože ten strach znáš. Změnit práci. Odejít z jistoty. Vzít odpovědnost do vlastních rukou. A přesto někde uvnitř víš, že máš na víc. Že to, co děláš, tě nenaplňuje. A že někde tam venku je příležitost, která ti dá prostor růst. Jako člověk, jako profík. Jako lídr.\nMy tě hledáme.\nLidi, kteří chtějí tvořit. Budovat vlastní tým. Vést druhé a přitom zůstat sví. Žádné korporátní procesy. Ale ani chaos. Máme systém, silnou podporu a k tomu výsledky.\nMožná jsi právě teď v práci, kde jsi skvělý/á. Ale necítíš to. Chybí ti smysl. Možnost růst. Svoboda rozhodovat.\nTahle nabídka je pro ty, kteří chtějí víc. Pro ty, kteří už nechtějí čekat, až se jim někdo ozve. Kteří chtějí mít vliv na svůj čas, svůj příjem i tým, který si postaví.\n• Pár slov od Pavla, ředitele týmu\n\"Když se ohlédnu zpátky, nelituji ani jediné chvíle, kdy jsem se rozhodl jít touhle profesní cestou. Měl jsem možnost být u toho, když lidé měnili svůj život, ať už šlo o klienty, nebo kolegy. Viděl jsem, jak někdo začíná bez zkušeností a během pár let (někteří už během pár měsíců) vede tým, má pasivní příjem, buduje vlastní pobočku a svým příběhem inspiruje ostatní. A já jsem věděl, že tohle má smysl.\nMožná jsi skvělý nebo skvělá v tom, co děláš, ale něco tě pořád svazuje. Možná cítíš, že je čas předávat dál, co umíš. Být skutečným lídrem. Být oporou. Být příkladem.\nŘíká se, že pokud nebudeš podstupovat rizika, budeš vždy pracovat pro někoho, kdo se je nebál podstoupit. Co když to teď není náhoda a je na čase přejít na druhý břeh?\"\nProč hledáme nového lídra?\nRosteme. A chceme růst chytře. Máme víc klientů, víc práce, víc příležitostí a potřebujeme k sobě další silnou osobnost. Někoho, kdo má chuť vést. Budovat tým, rozvíjet potenciál druhých a posouvat věci dopředu.\nMožná jsi to právě ty.\nPořád to s tebou ladí? Čti dál…\n• Hledáme manažera obchodního týmu\nNe kolečko v korporátu, ale lídra, který chce dělat práci po svém.\nCo u nás budeš dělat?\n• Na začátku projdeš zaškolením, získáš know-how a začneš pracovat s mentorem.\n• Budeš budovat a vést vlastní tým – od prvního člena až po fungující celek.\n• Budeš komunikovat se specialisty, centrálou (silné zázemí: backoffice, právní podpora, IT…) a obchodními partnery.\n• Zúčastníš se týmových setkání, víkendových akcí, sportovních událostí, teambuildingů a setkání akcionářů.\n• Pravidelně a smysluplně se budeš potkávat se svým mentorem.\n• Budeš pracovat s klienty (ano, i jako manažer můžeš mít své vlastní klienty).\n🔗 Открыть объявление · jenprace.cz",
-"title": "💼 MANAŽER/KA NOVÉ GENERACE",
-"uid": "tgg:praha_cz_prace/677",
-"url": "https://t.me/praha_cz_prace/677"
-},
-{
-"date": "2026-12-03T16:39:12+00:00",
-"extra": {
-"links": [
-"",
-"",
-"",
-"",
-"",
-"",
-"https://www.prace.cz/nabidka/2c6b0c35-fc1a-4154-b339-45d3678adc3c/?rps=2077",
-"",
-"",
-"https://t.me/praha_cz_prace"
-],
-"skip_users": [
-"praha_cz_prace"
-]
-},
-"kind": null,
-"location": "",
-"pay_text": "",
-"rate": 250,
-"source": "Telegram @praha_cz_prace",
-"text": "💰 Ставка: 35 000–42 000 Kč/мес\n📅 Начало: январь 2027\n📍 Где: Praha\n🏢 Kunsthalle Praha Services, s.r.o.\n• Kdo jsme\nKunsthalle Praha patří k nejvýznamějším kulturním institucím v Praze. Její návštěvníci mají možnost navštívit nejen 3 moderní výstavní prostory s pravidelnými výstavami světových i českých umělců, ale i design shop a kavárnu s terasou s kouzelným výhledem na Pražský hrad a Petřín. Kavárna je otevřena jak návštěvníkům Kunsthalle Praha, tak i běžným hostům \"z ulice\".\nDo kavárny/bistra Kunsthalle Praha hledáme nové kolegy/ně na denní provoz.\nNáplň práce\n• Příprava kávy a ostatních nápojů\n• Zajištění běžného kavárenského provozu\n• Prodej a obsluha zákazníků s důrazem na příjemné vystupování\n• Příležitostná příprava a obsluha na společenských akcích\nCo očekáváme\n• Samostatnost, spolehlivost, pracovitost, poctivost\n• Příjemné vystupování a dobrá komunikace se zákazníky\n• Znalost AJ na komunikativní úrovni\n• Pozitivní přístup k práci a schopnost týmové spolupráce\n• Smysl pro pořádek a cit pro detail\n• Flexibilitu\n• Zkušenost na obdobné pozici výhodou\nNabízíme\n• Možnost HPP, DPP, DPČ /dle dohody/\n• Zaměstnanecké slevy a občerstvení na pracovišti\n• Práci v jedné z nejvýznamnějších kulturních institucí města\n• Moderní pracovní prostředí\n• Denní provoz\n• Nástup: leden 2027\n• Jak se přihlásit\nPokud Vás tato nabídka zaujala, zašlete prosím svůj životopis, případně volejte přímo gastro manažerce na telefonní číslo +420 724 134 708.\nTěšíme se na setkání s Vámi v Kunsthalle Praha!\n🔗 Открыть объявление · prace.cz",
-"title": "💼 OBSLUHA PRO KAVÁRNU/BISTRO KUNSTHALLE PRAHA",
-"uid": "tgg:praha_cz_prace/675",
-"url": "https://t.me/praha_cz_prace/675"
-},
-{
-"date": "2026-12-03T16:15:18+00:00",
-"extra": {
-"links": [
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-""
-],
-"skip_users": [
-"praceska"
-]
-},
-"kind": null,
-"location": "",
-"pay_text": "",
-"rate": 268,
-"source": "Telegram @praceska",
-"text": "🔧 ЗАПРОШУЄМО ЧОЛОВІКІВ НА МОНТАЖ СКЛАДСЬКИХ СТЕЛАЖІВ!\nРобота в сучасному теплому складі з офіційним працевлаштуванням та стабільною оплатою.\n💰 ЗАРПЛАТА ВІД 45 000 Kč ЧИСТИМИ\n🏠 + 5 000 Kč щомісячна доплата на житло\nУмови роботи:\n☑️ Офіційне працевлаштування HPP.\n☑️ Денна зміна по 10–12 годин, початок о 7:00.\n☑️ 6 робочих днів на тиждень, неділя — вихідний.\n☑️ Безкоштовний довіз від метро Letňany.\n☑️ Робочий одяг та інструменти надає роботодавець.\n☑️ Помірний темп роботи, без обов’язкових норм.\n☑️ Гнучкий графік перерв.\nОсобливості роботи:\n🔹 Монтаж стелажних конструкцій, у тому числі на висоті.\n🔹 Підйом працівників на стелажі за допомогою спеціального пневмоліфта.\n🔹 Подача комплектуючих за допомогою ретрака та спеціального обладнання.\n🔹 Навчання робочому процесу на місці.\n📃 Соціальні гарантії: медичне та соціальне страхування, оплачувані лікарняні й відпустка.\n🚀 ПОЧАТОК РОБОТИ — ВЖЕ З ПОНЕДІЛКА!\n📞 +420 776 591 191\nПишіть або телефонуйте у Viber, WhatsApp, Telegram.\nСтабільна робота, гідна оплата та офіційне працевлаштування в Чехії!",
-"title": "🇨🇿 РОБОТА В ЧЕХІЇ | ПРАГА – ÚŽICE – KRALUPY NAD VLTAVOU",
-"uid": "tgg:praceska/307782",
-"url": "https://t.me/praceska/307782"
-},
-{
-"date": "2026-12-03T15:53:58+00:00",
-"extra": {
-"links": [
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-""
-],
-"skip_users": [
-"win_germany"
-]
-},
-"kind": null,
-"location": "",
-"pay_text": "",
-"rate": 250,
-"source": "Telegram @win_germany",
-"text": "🧀Сирна фабрика🧀Потрібно Сім.Пари Жінки та Чоловіки✅150 Kč на год. По 8-12 год.в день.біля м.Přibram та м.Žirovnice Робота в теплі. Здравотку оплачуємо Житло 4000k \n+380976033074 вайбер 🇨🇿🆘🇨🇿Потрібні Жінки Чоловіки Пари до цеху📍‼️30 км від м.Прага‼️ Складання,пакування, рибної продукції Філе Лосося 12 год Оплата🟢Чоловіки-170kč Жінки-160kč на год. Здравотку, соціалку оплачуємо.житло 5000kč☎️: 🇨🇿 +380976033074🆘🇨🇿Потрібні‼️Жінки Пари Чоловіки для нарізки‼️та упакування м’ясної продукції (біля м.Пльзень). 🟢Оплата – 150 крон/год. Зміна – 12 год.Житло – 4000 крон/міс. Довоз з Плзня Всі деталі за тел: 🇨🇿+380976033074🆘🇨🇿 Місто Slaný🇨🇿 Потрібні чоловіки, жінки, пари на виробництво ліжок до лікарень Монтаж та збір деталей до ліжок 🟢Оплата від 180крон/год, 3 зміни по 8 год, можна брати додаткові години 🏠 Житло 6000 крон. ➕ Офіційне працевлаштування. Здравотка, соціалка оплачується деталі: +380976033074 🇨🇿🆘🇨🇿‼️Потрібно Чоловіків та хлопців ‼️📍в околицях міста Praha 📍на пилораму збивати пістолетом палети 🟢150kč на год нормо години по 12 год. Житло біля роботи 5000kč Неділя вихідний ☎️деталі: 🇨🇿 +380976033074🆘🇨🇿 Робота на Пекарні🥖\n📍 Околиці м.(Příbram) 👩 Потрібні Жінки на виробництво випічки💰 140 крон/год 🏠 Житло — 4 000 крон/міс. ✅ HPP, медичне та соціальне страхування ✅ Багато робочих годин ✅ Можна з переїздом 📞 +380976033074 🇨🇿🆘🇨🇿 ТЕРМІНОВО! РОБОТА В Празі 🇨🇿🆘🚛 РОБОТА НА СМІТТЄВОЗІ💰 250 Kč/год ЧИСТИМИ🚘 Посвідчення водія категорії C — ОБОВ’ЯЗКОВО📋 Професійне посвідчення водія — буде перевагою✅ Робота на сучасній техніці\n☎️ +380976033074 Вайбер 🇨🇿🆘ТЕРМІНОВО🆘\n🐄Ферма корів 🐮\n‼️Потрібно Доїчки і на Телятка та‼️🚜Трактористи з правами \n✅🐄📍околиці м.Праги📍Оплата🟢Стайнік/Доїчка-140Kč Тракторист-150Кč по 12 год в день Житло безкоштовне біля роботи: 🇨🇿 +380976033074",
-"title": "🆘‼️Терміново‼️",
-"uid": "tgg:win_germany/134383",
-"url": "https://t.me/win_germany/134383"
-},
-{
-"date": "2026-12-03T14:02:18+00:00",
-"extra": {
-"links": [
-"https://t.me/praga_vakansii"
-],
-"skip_users": [
-"praga_vakansii"
-]
-},
-"kind": null,
-"location": "",
-"pay_text": "",
-"rate": 595,
-"source": "Telegram @praga_vakansii",
-"text": "25 000 - 100 000 крон\nТребования к кандидату:\n- Возможность работать с 09:00 до 18:00, с ПН по ПТ;\n- Хорошие коммуникабельные навыки, чешский язык;\n- Опыт работы с людьми;\n- Стрессоустойчивость\nС нас:\n- Фиксированная заработная плата (обсуждается по результатам собеседования)\n- Комиссионные с продаж\n- Офис в бизнес центре Праги, Карлин\n- Тренинги по продажам\n- Тимбилдинги\nКонтакты:\n+420 777 752 140",
-"title": "Менеджер по продажам в Праге ",
-"uid": "tgg:praga_vakansii/1621",
-"url": "https://t.me/praga_vakansii/1621"
-},
-{
-"date": "2026-12-03T09:22:45+00:00",
-"extra": {
-"links": [
-"https://t.me/hrNatallia"
-],
-"skip_users": [
-"ostravachat"
-]
-},
-"kind": null,
-"location": "",
-"pay_text": "",
-"rate": 298,
-"source": "Telegram @ostravachat",
-"text": " со стабильной клиентской базой, требуется мастер маникюра и педикюра.\n​Вам не придётся нарабатывать клиентов с нуля или переживать о том, будет ли в конце месяца стабильный доход.\n​Чтобы вы с первого дня спокойно вошли в работу, на первые пробные 2 месяца фиксируется стабильная ставка.\n​График вы выбираете сами: 4, 5 или 6 дней в неделю\n​При 6 рабочих днях в неделю— ставка 50 000 крон в месяц\nПомимо ставки выплачиваются бонусы.\n​Наша компания 14 лет работает в бьюти-сфере в Чехии, у нас есть собственная академия и практика, поэтому мы знаем, что важно мастерам на старте\n​Natalia Hasanova HR компании BC\n+420 778 983 434 (Телефон, Viber, WhatsApp, Telegram)",
-"title": "В салон в центр Праги,",
-"uid": "tgg:ostravachat/5362",
-"url": "https://t.me/ostravachat/5362"
-},
-{
 "date": "2026-12-03T09:00:46+00:00",
 "extra": {
 "links": [
@@ -9580,6 +9398,7 @@
 "0a993bd47023e6de": "2026-12-02T15:21:02.010732+00:00",
 "0c70c8df9335ff84": "2026-12-01T22:19:33.042314+00:00",
 "0c84bafd58811fd2": "2026-12-01T19:32:43.733761+00:00",
+"0c8670308d49a7c2": "2026-12-07T20:55:11.333553+00:00",
 "0cc68ce2d96e51a0": "2026-12-07T19:08:04.791300+00:00",
 "0d2f8a06119b6918": "2026-12-02T15:21:02.010732+00:00",
 "0ddf0dfb5290a608": "2026-12-06T07:07:27.870091+00:00",
@@ -9592,6 +9411,7 @@
 "126f524c1e173b28": "2026-12-05T09:54:35.470124+00:00",
 "1447cf72090e132d": "2026-12-07T13:12:18.861686+00:00",
 "14e4bd9dc9687379": "2026-12-01T21:55:26.548318+00:00",
+"15034fb6f089c080": "2026-12-07T20:55:11.333553+00:00",
 "15455d8fd7aea4bc": "2026-12-07T18:52:33.144911+00:00",
 "158a43a91f5c5d8a": "2026-12-06T16:47:08.393769+00:00",
 "15a851a896e52ab0": "2026-12-01T22:19:33.042314+00:00",
@@ -9800,6 +9620,7 @@
 "93774f36f9d9de29": "2026-12-07T18:52:33.144911+00:00",
 "94637a12b48c991b": "2026-12-04T15:05:58.457712+00:00",
 "94eb9dbbaa48b78f": "2026-12-06T10:53:42.836637+00:00",
+"9504558cbc1dc593": "2026-12-07T20:55:11.333553+00:00",
 "95f466ab116f2a8d": "2026-12-07T13:12:18.861686+00:00",
 "964b343751d999e2": "2026-12-01T22:19:33.042314+00:00",
 "968a979615e32686": "2026-12-01T19:28:26.492395+00:00",
@@ -9826,6 +9647,7 @@
 "a51c4282bf8b6cc1": "2026-12-06T08:50:42.511234+00:00",
 "a5c82239c03e7917": "2026-12-05T11:52:24.809251+00:00",
 "a678bd7af7c42a58": "2026-12-01T22:19:33.042314+00:00",
+"a7585801402b77e9": "2026-12-07T20:55:11.333553+00:00",
 "a94ef6d2366b3173": "2026-12-07T13:15:35.050250+00:00",
 "a99847f842944b13": "2026-12-07T08:44:24.045263+00:00",
 "ab7d727cf0670177": "2026-12-06T11:49:02.661234+00:00",
@@ -9865,6 +9687,7 @@
 "bad0592a5901564a": "2026-12-07T19:08:04.791300+00:00",
 "baefbad87bcab752": "2026-12-01T22:19:33.042314+00:00",
 "bc3cbc62b53b1f3f": "2026-12-07T19:08:04.791300+00:00",
+"bc763cd729fb0daa": "2026-12-07T20:55:11.333553+00:00",
 "bd5b2a8878a98499": "2026-12-07T18:52:33.144911+00:00",
 "be0b92398a931eb5": "2026-12-01T22:19:33.042314+00:00",
 "be448f7b27375a47": "2026-12-07T06:13:03.660569+00:00",
@@ -9902,6 +9725,7 @@
 "d32e34f5a00464c7": "2026-12-05T14:07:06.979011+00:00",
 "d3f37edb988c617f": "2026-12-05T08:51:05.705690+00:00",
 "d468da8903ea8d1e": "2026-12-05T10:54:50.491023+00:00",
+"d487f7afe86ed44c": "2026-12-07T20:55:11.333553+00:00",
 "d4b315e6b8e41ac3": "2026-12-07T11:57:44.309794+00:00",
 "d4d856f141453f44": "2026-12-04T12:02:19.099835+00:00",
 "d510bd543c502f8e": "2026-12-07T18:52:33.144911+00:00",
@@ -9912,6 +9736,7 @@
 "d866f4da76f11555": "2026-12-07T15:03:42.367819+00:00",
 "d8f797ef91a3fd5a": "2026-12-07T15:03:42.367819+00:00",
 "d8feffd98579f426": "2026-12-07T13:15:35.050250+00:00",
+"d93458ade36c6bbe": "2026-12-07T20:55:11.333553+00:00",
 "d9787a1d5cc6103b": "2026-12-02T17:52:26.704139+00:00",
 "d98c37606e415afa": "2026-12-07T08:44:24.045263+00:00",
 "d9a18d1dd0d18117": "2026-12-02T19:56:12.217218+00:00",
