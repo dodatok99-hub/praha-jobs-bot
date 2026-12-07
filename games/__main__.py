@@ -13,6 +13,7 @@ import sys
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -31,6 +32,9 @@ DEALS_PER_DAY = 3              # знижки на день
 DEALS_HOURS_UTC = range(9, 21) # знижки лише вдень (Європа/Америка)
 DEAL_MIN_SAVINGS = 75
 DEAL_MIN_REVIEWS = 2000
+EPIC_URL = "https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=en-US&country=US"
+EPIC_PAGE = "https://store.epicgames.com/en-US/free-games"
+TEASER_HOURS_BEFORE = 10       # анонс уранці в день роздачі (~07:00–08:00 за Прагою)
 DIGEST_WEEKDAY, DIGEST_HOUR_UTC = 6, 16  # неділя, ~17–18 за Європою
 MOBILE = re.compile(r"\b(android|ios|iphone|ipad)\b", re.I)
 FOOTER = '🔔 <a href="https://t.me/freegameshunter">@freegameshunter</a> — free games every day'
@@ -50,6 +54,8 @@ def load_state() -> dict:
     st.setdefault("deals", {})
     st.setdefault("deals_day", {"date": "", "count": 0})
     st.setdefault("digest", "")
+    st.setdefault("teasers", {})
+    st.setdefault("titles", {})   # нормалізовані назви — щоб Epic і GamerPower не дублювались
     return st
 
 
@@ -58,6 +64,8 @@ def save_state(st: dict) -> None:
     st["giveaways"] = {k: v for k, v in st["giveaways"].items() if v >= cut}
     cut = (now() - timedelta(days=60)).date().isoformat()
     st["deals"] = {k: v for k, v in st["deals"].items() if v >= cut}
+    st["titles"] = {k: v for k, v in st["titles"].items() if v >= cut}
+    st["teasers"] = {k: v for k, v in st["teasers"].items() if v >= cut}
     STATE.parent.mkdir(exist_ok=True)
     STATE.write_text(json.dumps(st, ensure_ascii=False, indent=1, sort_keys=True))
 
@@ -199,17 +207,26 @@ def giveaway_caption(g: dict) -> str:
     return "\n".join(lines)
 
 
+def norm(title: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", clean_title(title).lower())
+
+
 def run_giveaways(st: dict, giveaways: list[dict]) -> int:
     sent = 0
     for g in giveaways:
         gid = str(g.get("id"))
         if gid in st["giveaways"]:
+            st["titles"].setdefault(norm(g.get("title", "")), st["giveaways"][gid])
+            continue
+        if norm(g.get("title", "")) in st["titles"]:   # уже опубліковано з Epic напряму
+            st["giveaways"][gid] = now().date().isoformat()
             continue
         if sent >= MAX_POSTS_PER_RUN:
             break
         url = g.get("open_giveaway_url") or g.get("gamerpower_url")
         if post(giveaway_caption(g), g.get("image") or g.get("thumbnail"), ("🎁 Claim now", url)):
             st["giveaways"][gid] = now().date().isoformat()
+            st["titles"][norm(g.get("title", ""))] = now().date().isoformat()
             sent += 1
             time.sleep(3)
     return sent
@@ -272,6 +289,127 @@ def run_deals(st: dict) -> int:
     return 0
 
 
+# ---------- анонс Epic у день роздачі ----------
+def _iso(s: str) -> datetime:
+    return datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+
+def epic_upcoming() -> list[dict]:
+    """Майбутні безкоштовні ігри Epic: [{title, start, end, image, mystery}]."""
+    r = requests.get(EPIC_URL, headers=UA, timeout=30)
+    r.raise_for_status()
+    out = []
+    for e in r.json()["data"]["Catalog"]["searchStore"]["elements"]:
+        for block in (e.get("promotions") or {}).get("upcomingPromotionalOffers") or []:
+            for o in block.get("promotionalOffers") or []:
+                if (o.get("discountSetting") or {}).get("discountPercentage") != 0:
+                    continue  # знижка, а не безкоштовно
+                imgs = {i["type"]: i["url"] for i in e.get("keyImages") or []}
+                mystery = "mystery" in e["title"].lower()
+                out.append({
+                    "title": e["title"], "start": _iso(o["startDate"]), "end": _iso(o["endDate"]),
+                    "mystery": mystery,
+                    "worth": (((e.get("price") or {}).get("totalPrice") or {}).get("fmtPrice") or {}).get("originalPrice"),
+                    "image": imgs.get("VaultClosed") or imgs.get("DieselStoreFrontWide") or imgs.get("OfferImageWide")
+                             or imgs.get("Thumbnail"),
+                })
+    return out
+
+
+def epic_current() -> list[dict]:
+    """Ігри Epic, безкоштовні просто зараз (щоб викласти одразу після старту)."""
+    r = requests.get(EPIC_URL, headers=UA, timeout=30)
+    r.raise_for_status()
+    out = []
+    for e in r.json()["data"]["Catalog"]["searchStore"]["elements"]:
+        for block in (e.get("promotions") or {}).get("promotionalOffers") or []:
+            for o in block.get("promotionalOffers") or []:
+                if (o.get("discountSetting") or {}).get("discountPercentage") != 0:
+                    continue
+                start, end = _iso(o["startDate"]), _iso(o["endDate"])
+                if not start <= now() < end or "mystery" in e["title"].lower():
+                    continue
+                slug = e.get("productSlug") or next(
+                    (m.get("pageSlug") for m in (e.get("catalogNs") or {}).get("mappings") or [] if m.get("pageSlug")), None)
+                imgs = {i["type"]: i["url"] for i in e.get("keyImages") or []}
+                price = ((e.get("price") or {}).get("totalPrice") or {}).get("fmtPrice") or {}
+                out.append({
+                    "title": e["title"], "end": end, "description": e.get("description") or "",
+                    "worth": price.get("originalPrice"),
+                    "url": f"https://store.epicgames.com/en-US/p/{slug}" if slug else EPIC_PAGE,
+                    "image": imgs.get("OfferImageWide") or imgs.get("DieselStoreFrontWide") or imgs.get("Thumbnail"),
+                })
+    return out
+
+
+def run_epic_now(st: dict) -> int:
+    sent = 0
+    for g in epic_current():
+        key = norm(g["title"])
+        if key in st["titles"]:
+            continue
+        w = g.get("worth")
+        lines = [f"🎁 <b>FREE: {html.escape(g['title'])}</b>", "", "🖥 PC · Epic Games Store",
+                 f"💰 <s>{html.escape(w)}</s> → <b>FREE</b> — keep it forever" if w and w not in ("0", "Free")
+                 else "💰 <b>FREE</b> — keep it forever",
+                 f"⏰ Until {g['end']:%b} {g['end'].day}, {drop_time(g['end'])}"]
+        desc = short(g["description"], 300)
+        if desc and desc.lower() != g["title"].lower():
+            lines += ["", html.escape(desc)]
+        lines += ["", FOOTER]
+        if post("\n".join(lines), g["image"], ("🎁 Claim now", g["url"])):
+            st["titles"][key] = now().date().isoformat()
+            sent += 1
+    return sent
+
+
+def drop_time(t: datetime) -> str:
+    eu = t.astimezone(ZoneInfo("Europe/Berlin"))
+    us = t.astimezone(ZoneInfo("America/New_York"))
+    return (f"{eu:%H:%M} {eu.tzname()} · {us:%-I %p} {us.tzname()} · {t:%H:%M} UTC")
+
+
+def teaser_caption(games: list[dict]) -> str:
+    start = games[0]["start"]
+    if all(g["mystery"] for g in games):
+        head = ["⏳ <b>Epic Games drops a new MYSTERY game today!</b>", "",
+                "🎁 What is it? Nobody knows yet — it's free to keep forever."]
+    else:
+        head = ["⏳ <b>Today Epic Games gives away a new free game!</b>", ""]
+        for g in games:
+            name = "🎁 Mystery game" if g["mystery"] else f"🎁 <b>{html.escape(g['title'])}</b>"
+            w = g.get("worth")
+            if w and w not in ("0", "Free") and not g["mystery"]:
+                name += f" — <s>{html.escape(w)}</s> → <b>FREE</b>"
+            head.append(name)
+    end = games[0]["end"]
+    return "\n".join(head + [
+        f"🕔 Unlocks at {drop_time(start)}",
+        f"📅 Free until {end:%b} {end.day}",
+        "",
+        "We'll post the claim link here the moment it's live — stay tuned! 🔔",
+        "",
+        FOOTER,
+    ])
+
+
+def run_epic_teaser(st: dict) -> int:
+    n = now()
+    groups: dict[str, list[dict]] = {}
+    for g in epic_upcoming():
+        if g["start"] - timedelta(hours=TEASER_HOURS_BEFORE) <= n < g["start"]:
+            groups.setdefault(g["start"].isoformat(), []).append(g)
+    sent = 0
+    for key, games in sorted(groups.items()):
+        if key in st["teasers"]:
+            continue
+        img = next((g["image"] for g in games if not g["mystery"] and g["image"]), None) or games[0]["image"]
+        if post(teaser_caption(games), img, ("🔔 Epic free games page", EPIC_PAGE)):
+            st["teasers"][key] = n.date().isoformat()
+            sent += 1
+    return sent
+
+
 # ---------- недільний дайджест ----------
 def run_digest(st: dict, giveaways: list[dict]) -> int:
     n = now()
@@ -310,6 +448,15 @@ def main() -> int:
         print("gamerpower error:", e)
         giveaways = []
     print(f"active giveaways: {len(giveaways)}")
+    # спершу запам'ятати назви вже опублікованого, потім Epic напряму, потім решта
+    for g in giveaways:
+        if str(g.get("id")) in st["giveaways"]:
+            st["titles"].setdefault(norm(g.get("title", "")), st["giveaways"][str(g.get("id"))])
+    for step in (run_epic_teaser, run_epic_now):
+        try:
+            total += step(st)
+        except (requests.RequestException, ValueError, KeyError, TypeError) as e:
+            print("epic error:", e)
     total += run_giveaways(st, giveaways)
     try:
         total += run_deals(st)
