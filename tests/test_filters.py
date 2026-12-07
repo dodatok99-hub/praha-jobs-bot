@@ -52,3 +52,12 @@ def test_regular_job_is_not_fushka():
     assert filters.classify(it("Řidič C+E na občasnou výpomoc", t, pay="300 Kč/hod")) == "robota"
     assert filters.classify(it("Stěhování zítra, Praha 5", "4 hodiny, výplata ihned", pay="250 Kč/hod")) == "fushky"
     assert filters.classify(it("Фушка на завтра, переїзд", "Прага 4, оплата одразу", loc="")) == "fushky"
+
+
+def test_telegram_junk_and_services():
+    def tg(title, text):
+        return Item(uid="tgg:g/1", source="t", title=title, text=text, location="")
+    assert filters.classify(tg("Продам *THC VAPE* 💨🌿", "Прага, доставка, 300 Kč/год")) is None
+    assert filters.classify(tg("🚚 ПЛАНИРУЕТЕ ПЕРЕЕЗД? Хотите, чтобы всё прошло быстро", "Прага, звоните")) is None
+    assert filters.classify(tg("🚛 ВАНТАЖНЕ ТАКСІ ТА ПЕРЕВЕЗЕННЯ ПО ПРАЗІ ВІД 1 000 Kč!", "")) is None
+    assert filters.classify(tg("Потрібно 2 людини завтра на переїзд, Прага 5", "Оплата одразу, 250 Kč/год, +420 777 111 222")) == "fushky"

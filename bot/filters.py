@@ -81,6 +81,29 @@ def hourly_rate(text: str) -> int | None:
     return best
 
 
+# Наркотики, продаж товарів, оренда — не робота.
+JUNK = re.compile(
+    r"(\bthc\b|\bcbd\b|вейп|vape|weed|канабі|канаби|марихуан|шишк|мефедрон|закладк|наркот|"
+    r"продам|продаю|продається|продается|куплю|здам|сдам|оренд|аренд|pronaj[íi]m|prod[áa]m)",
+    re.I,
+)
+
+# Пропозиції послуг («перевеземо», «вантажне таксі») — це реклама, а не вакансія.
+SERVICE = re.compile(
+    r"(послуг|услуг|пропонуємо|предлагаем|звертайтесь|обращайтесь|вантажне таксі|грузов\w* такси|"
+    r"перевезенн|перевозк|грузоперевоз|плануєте переїзд|планируете переезд|недорого|знижк|скидк|"
+    r"nab[íi]z[íi]me (slu[žz]|st[ěe]hov)|st[ěe]hovac[íi] slu[žz])",
+    re.I,
+)
+
+# У Telegram-групах публікуємо лише те, де справді шукають людей.
+HIRING = re.compile(
+    r"(шука[юємо]|ищ[уе]м?|потрібн|потрібен|потрібна|треба|нужн|требуется|вакансі|вакан|робот[аиу]|работ[аыу]|"
+    r"фушк|підробіт|подработ|оплата|платим|платимо|зп\b|з/п|зарплат|hled[áa]m|hled[áa]me|p[řr]ijm|pot[řr]ebuj|brig[áa]d)",
+    re.I,
+)
+
+
 def classify(item) -> str | None:
     """Повертає 'robota', 'fushky' або None (не публікувати)."""
     text = f"{item.title}\n{item.pay_text}\n{item.text}\n{item.location}"
@@ -88,8 +111,11 @@ def classify(item) -> str | None:
         return None
     if ABROAD.search(f"{item.title}\n{item.location}"):
         return None
-    if SCAM.search(text):
+    if SCAM.search(text) or JUNK.search(text):
         return None
+    if item.uid.startswith(("tg:", "tgg:")):
+        if SERVICE.search(text) or not HIRING.search(text):
+            return None
     rate = item.rate if item.rate is not None else hourly_rate(text)
     item.rate = rate
     monthly_pay = bool(re.search(r"(měsíc|mesic|/měs|на місяць|в місяць|в месяц|month)", item.pay_text + item.title, re.I)) \
