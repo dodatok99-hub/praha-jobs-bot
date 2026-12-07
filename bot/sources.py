@@ -184,7 +184,7 @@ def _discover_chats(client) -> list[str]:
     found: dict[str, int] = {}
     for q in config.TG_SEARCH_QUERIES:
         try:
-            res = client(functions.contacts.SearchRequest(q=q, limit=50))
+            res = client(functions.contacts.SearchRequest(q=q, limit=100))
         except FloodWaitError as e:
             print(f"  ! пошук чатів: Telegram просить зачекати {e.seconds} с — беру те, що вже знайшов")
             break
