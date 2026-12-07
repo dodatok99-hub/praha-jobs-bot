@@ -104,6 +104,16 @@ HIRING = re.compile(
 )
 
 
+# Люди, які самі шукають роботу, — це не пропозиція.
+SEEKER = re.compile(
+    r"(шукаю (роботу|підробіт|фушк|приробіт|будь-яку|работу)|ищу (работу|подработ|фушк|любую)|"
+    r"потрібна фушка|потрібен підробіток|потрібна робота|нужна (работа|подработка|фушка)|"
+    r"розгляну (всі|будь-які) варіанти|рассмотрю (все|любые) варианты|"
+    r"hled[áa]m (pr[áa]ci|brig[áa]d)|looking for (a )?job)",
+    re.I,
+)
+
+
 def classify(item) -> str | None:
     """Повертає 'robota', 'fushky' або None (не публікувати)."""
     text = f"{item.title}\n{item.pay_text}\n{item.text}\n{item.location}"
@@ -114,7 +124,7 @@ def classify(item) -> str | None:
     if SCAM.search(text) or JUNK.search(text):
         return None
     if item.uid.startswith(("tg:", "tgg:")):
-        if SERVICE.search(text) or not HIRING.search(text):
+        if SERVICE.search(text) or SEEKER.search(text) or not HIRING.search(text):
             return None
     rate = item.rate if item.rate is not None else hourly_rate(text)
     item.rate = rate

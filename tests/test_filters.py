@@ -61,3 +61,11 @@ def test_telegram_junk_and_services():
     assert filters.classify(tg("🚚 ПЛАНИРУЕТЕ ПЕРЕЕЗД? Хотите, чтобы всё прошло быстро", "Прага, звоните")) is None
     assert filters.classify(tg("🚛 ВАНТАЖНЕ ТАКСІ ТА ПЕРЕВЕЗЕННЯ ПО ПРАЗІ ВІД 1 000 Kč!", "")) is None
     assert filters.classify(tg("Потрібно 2 людини завтра на переїзд, Прага 5", "Оплата одразу, 250 Kč/год, +420 777 111 222")) == "fushky"
+
+
+def test_job_seekers_skipped():
+    def tg(title, text=""):
+        return Item(uid="tgg:g/1", source="t", title=title, text=text, location="")
+    assert filters.classify(tg("Шукаю спокійний підробіток у Празі на 3–4 години на день 🙏")) is None
+    assert filters.classify(tg("Потрібна фушка на 16-17 число, хлопець 20 років, пишіть розгляну всі варіанти Прага")) is None
+    assert filters.classify(tg("🔥 ФУШКА В ПРАЗІ – ТЕРМІНОВО! 🔥", "Склад, завтра, оплата одразу, +420 777 406 571")) == "fushky"
