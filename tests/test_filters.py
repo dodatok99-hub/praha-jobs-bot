@@ -69,3 +69,10 @@ def test_job_seekers_skipped():
     assert filters.classify(tg("Шукаю спокійний підробіток у Празі на 3–4 години на день 🙏")) is None
     assert filters.classify(tg("Потрібна фушка на 16-17 число, хлопець 20 років, пишіть розгляну всі варіанти Прага")) is None
     assert filters.classify(tg("🔥 ФУШКА В ПРАЗІ – ТЕРМІНОВО! 🔥", "Склад, завтра, оплата одразу, +420 777 406 571")) == "fushky"
+
+
+def test_group_promo_and_permanent():
+    def tg(title, text=""):
+        return Item(uid="tgg:g/1", source="t", title=title, text=text, location="")
+    assert filters.classify(tg("🌟 Увага, роботодавці та агенції!", "Розмістіть вакансію в Празі, оплата за пост")) is None
+    assert filters.classify(tg("Нужна женщина в ресторан 170 кс/час. На постоянку. Ресторан в центре на Праге 1.")) is None
