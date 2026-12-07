@@ -26,7 +26,7 @@ GIVEAWAYS_URL = "https://www.gamerpower.com/api/giveaways?type=game"
 DEALS_URL = ("https://www.cheapshark.com/api/1.0/deals?storeID=1&onSale=1"
              "&steamRating=80&sortBy=Deal%20Rating&pageSize=60")
 
-MAX_POSTS_PER_RUN = 4          # роздачі, решта — наступного запуску
+MAX_POSTS_PER_RUN = 10         # роздачі, решта — наступного запуску
 DEALS_PER_DAY = 3              # знижки на день
 DEALS_HOURS_UTC = range(9, 21) # знижки лише вдень (Європа/Америка)
 DEAL_MIN_SAVINGS = 75
