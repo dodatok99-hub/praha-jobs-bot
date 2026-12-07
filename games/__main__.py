@@ -20,6 +20,7 @@ import requests
 CHAT = os.environ.get("GAMES_CHAT") or "@freegameshunter"
 TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 DRY_RUN = bool(os.environ.get("DRY_RUN"))
+POST_ALL = bool(os.environ.get("POST_ALL"))  # ручний запуск: усе одразу, без ліміту за запуск
 STATE = Path(__file__).resolve().parent.parent / "state" / "games_seen.json"
 
 UA = {"User-Agent": "FreeGamesHunterBot/1.0 (+https://github.com/dodatok99-hub/praha-jobs-bot)"}
@@ -221,7 +222,7 @@ def run_giveaways(st: dict, giveaways: list[dict]) -> int:
         if norm(g.get("title", "")) in st["titles"]:   # уже опубліковано з Epic напряму
             st["giveaways"][gid] = now().date().isoformat()
             continue
-        if sent >= MAX_POSTS_PER_RUN:
+        if sent >= MAX_POSTS_PER_RUN and not POST_ALL:
             break
         url = g.get("open_giveaway_url") or g.get("gamerpower_url")
         if post(giveaway_caption(g), g.get("image") or g.get("thumbnail"), ("🎁 Claim now", url)):
@@ -273,10 +274,13 @@ def run_deals(st: dict) -> int:
     today = now().date().isoformat()
     if st["deals_day"].get("date") != today:
         st["deals_day"] = {"date": today, "count": 0}
-    if st["deals_day"]["count"] >= DEALS_PER_DAY or now().hour not in DEALS_HOURS_UTC:
+    if st["deals_day"]["count"] >= DEALS_PER_DAY or (now().hour not in DEALS_HOURS_UTC and not POST_ALL):
         return 0
-    # рівномірно протягом дня: не більше однієї знижки за запуск
+    # рівномірно протягом дня: не більше однієї знижки за запуск (POST_ALL — до денного ліміту)
+    sent = 0
     for d in good_deals():
+        if st["deals_day"]["count"] >= DEALS_PER_DAY:
+            break
         if d["gameID"] in st["deals"]:
             continue
         app = d["steamAppID"]
@@ -284,9 +288,11 @@ def run_deals(st: dict) -> int:
         if post(deal_caption(d), img, ("🛒 Open on Steam", f"https://store.steampowered.com/app/{app}/")):
             st["deals"][d["gameID"]] = today
             st["deals_day"]["count"] += 1
-            return 1
-        return 0
-    return 0
+            sent += 1
+            time.sleep(3)
+            if not POST_ALL:
+                break
+    return sent
 
 
 # ---------- анонс Epic у день роздачі ----------
