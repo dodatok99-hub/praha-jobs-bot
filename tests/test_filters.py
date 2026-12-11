@@ -76,3 +76,16 @@ def test_group_promo_and_permanent():
         return Item(uid="tgg:g/1", source="t", title=title, text=text, location="")
     assert filters.classify(tg("🌟 Увага, роботодавці та агенції!", "Розмістіть вакансію в Празі, оплата за пост")) is None
     assert filters.classify(tg("Нужна женщина в ресторан 170 кс/час. На постоянку. Ресторан в центре на Праге 1.")) is None
+
+
+def test_paid_course_ad_rejected():
+    from bot.sources import Item
+    text = ("Реквалификационный курс «Парикмахер» в BC Academy (Прага)\nСтоимость курса — 24 750 Kč вместо 39 500 Kč\n"
+            "150 часов практики. Работа после курса. Пишите +420 777 123 456")
+    it = Item(uid="tgg:x/1", source="tg", title="Хотите быть парикмахером?", text=text, location="Praha",
+              url="", pay_text="", rate=None, kind="", date=None, extra={})
+    assert filters.classify(it) is None
+
+
+def test_courier_job_not_course():
+    assert not filters.SERVICE.search("Шукаємо кур'єра, курьер на авто, Прага, 300 Kč/год")
