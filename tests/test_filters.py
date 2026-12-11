@@ -89,3 +89,18 @@ def test_paid_course_ad_rejected():
 
 def test_courier_job_not_course():
     assert not filters.SERVICE.search("Шукаємо кур'єра, курьер на авто, Прага, 300 Kč/год")
+
+
+def test_catalog_spam_rejected():
+    from bot.sources import Item
+    it = Item(uid="tgg:x/2", source="tg",
+              title="Если ищете хорошую компанию в Праге - заходите в наш каталог, тут действительно есть из кого выбрать.",
+              text="1000 крон даром при регистрации @itsjackeb_6c", location="", url="", pay_text="",
+              rate=None, kind="", date=None, extra={})
+    assert filters.classify(it) is None
+    assert filters.hourly_rate("1000 крон даром при регистрации") is None
+
+
+def test_real_hourly_still_parsed():
+    assert filters.hourly_rate("Plat prvního měsíce 250 Kč/hodinu") == 250
+    assert filters.hourly_rate("оплата 300 крон, Прага") == 300
