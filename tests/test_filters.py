@@ -104,3 +104,15 @@ def test_catalog_spam_rejected():
 def test_real_hourly_still_parsed():
     assert filters.hourly_rate("Plat prvního měsíce 250 Kč/hodinu") == 250
     assert filters.hourly_rate("оплата 300 крон, Прага") == 300
+
+
+def test_news_rejected():
+    from bot.sources import Item
+    it = Item(uid="tgg:x/3", source="tg",
+              title="З 13 грудня квитки на поїзди в Чехії подорожчають на 2,1 %, штраф зросте до 2500 крон",
+              text="Чеські залізниці підвищують тарифи через інфляцію. Знижена сума 500 крон залишиться. "
+                   "Leo Express візьме ділянку Прага — Пльзень. @news_CZ2025",
+              location="", url="", pay_text="", rate=None, kind="", date=None, extra={})
+    assert filters.classify(it) is None
+    assert filters.hourly_rate("знижена сума 500 крон залишиться") is None
+    assert not filters.HIRING.search("залізниці підвищують тарифи")
