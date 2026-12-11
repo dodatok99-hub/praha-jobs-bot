@@ -155,6 +155,7 @@
 "bazos:227570863": "2026-12-10T10:04:52.992233+00:00",
 "bazos:227581636": "2026-12-10T15:43:34.796235+00:00",
 "bazos:227588897": "2026-12-10T17:32:41.941440+00:00",
+"bazos:227597511": "2026-12-11T01:33:08.640063+00:00",
 "prace:00488469-79bd-4a13-91f3-0c89eb3588ec": "2026-12-03T16:59:16.076403+00:00",
 "prace:00b22f90-85bd-4590-ae7d-94e9d6e2c0ca": "2026-12-10T00:02:41.151366+00:00",
 "prace:00e454e6-23a1-4d30-9663-5b2aa51b2f1e": "2026-12-07T16:10:10.324747+00:00",
@@ -31887,6 +31888,19 @@
 "title": "PROVOZNÍ MANAŽER do zahradního centra",
 "uid": "prace:dc8e5846-5a2a-47ed-9023-46960ae10393",
 "url": "https://www.prace.cz/nabidka/dc8e5846-5a2a-47ed-9023-46960ae10393/"
+},
+{
+"date": "2026-12-11T12:00:00+00:00",
+"extra": {},
+"kind": null,
+"location": "Praha 5",
+"pay_text": "1 200 Kč",
+"rate": 1200,
+"source": "Bazoš",
+"text": "Hledáme spolehlivého řidiče dodávky na posílení prosincového provozu. Nástup možný ihned.\r\n\r\nNáplň práce:\r\n\r\nSvoz spotřebního zboží od zákazníků po Praze.\r\n\r\nCca 10–15 adres denně.\r\n\r\nPouze vyzvedávání zboží, žádný rozvoz.\r\n\r\nStart na Praze 5, závě ...",
+"title": "ŘIDIČ DODÁVKY – BRIGÁDA | PRAHA | 1 200–1 600 Kč/den",
+"uid": "bazos:227597511",
+"url": "https://prace.bazos.cz/inzerat/227597511/ridic-dodavky-brigada-praha-1-2001-600-kcden.php"
 }
 ]
 },
@@ -32441,6 +32455,7 @@
 "c16c71712c1412d2": "2026-12-05T14:07:06.979011+00:00",
 "c16d4eb7dab0878f": "2026-12-10T10:04:52.992233+00:00",
 "c1930fecd43ec85d": "2026-12-08T15:02:06.406377+00:00",
+"c2277d352c7d662b": "2026-12-11T01:33:08.640063+00:00",
 "c27653d16b7ddd50": "2026-12-07T18:52:33.144911+00:00",
 "c2aac8a44602bc76": "2026-12-07T15:03:42.367819+00:00",
 "c44902982ea66d7d": "2026-12-06T14:01:42.214533+00:00",
