@@ -7,7 +7,7 @@
 
 | Як каже власник | Що це | Код | Розклад | Стан | Нотатки |
 |---|---|---|---|---|---|
-| **«робота бот»**, **«фушка бот»**, «бот роботи» | Вакансії та фушки в Празі → @pragarobotacz і @fushkapraga | `bot/` | `.github/workflows/run.yml` (щогодини :07) | `state/seen.json`, `state/tg_chats.json` | [`docs/ROBOTA_BOT.md`](docs/ROBOTA_BOT.md) |
+| **«робота бот»**, **«фушка бот»**, «бот роботи» | ⛔ ЗУПИНЕНО 2026-12-20. Вакансії та фушки в Празі → @pragarobotacz і @fushkapraga | `bot/` | `.github/workflows/run.yml` (щогодини :07) | `state/seen.json`, `state/tg_chats.json` | [`docs/ROBOTA_BOT.md`](docs/ROBOTA_BOT.md) |
 | **«гейм бот»** | Безкоштовні ігри та знижки → @freegameshunter | `games/` | `.github/workflows/games.yml` (щогодини :37) | `state/games_seen.json` | [`docs/GAME_BOT.md`](docs/GAME_BOT.md) |
 
 «Робота бот» і «фушка бот» — це один код (`bot/`), що публікує у два канали.

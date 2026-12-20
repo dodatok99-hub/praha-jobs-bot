@@ -1,5 +1,9 @@
 # «Робота бот» / «фушка бот» — вакансії та фушки в Празі
 
+> **ЗУПИНЕНО 2026-12-20 на прохання власника** («видали групи фушки і робота Прага… бот не коректно працює»).
+> Workflow `run.yml` вимкнено в GitHub (disabled_manually), код лишено. Канали власник видаляє сам у Telegram.
+> Увімкнути назад: `gh api -X PUT repos/dodatok99-hub/praha-jobs-bot/actions/workflows/run.yml/enable`.
+
 Код: `bot/` · розклад: `.github/workflows/run.yml` (щогодини о :07 UTC) · стан: `state/seen.json`, `state/tg_chats.json`
 
 ## Канали
