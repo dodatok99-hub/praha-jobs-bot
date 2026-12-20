@@ -1216,6 +1216,7 @@
 "prace:fe5feca2-680d-451f-b89b-8d9c4b89c0b6": "2026-12-07T13:12:18.861686+00:00",
 "prace:fe9a4f49-0a19-46eb-bdf1-241d4ceb74e9": "2026-12-11T17:58:21.396994+00:00",
 "prace:ff0eeb4e-a24e-493c-8dba-d8d7232a51e5": "2026-12-08T13:17:32.773063+00:00",
+"prace:ff192809-3c6b-43bd-8e9f-02573a53a927": "2026-12-20T06:03:38.669622+00:00",
 "prace:ff4964c6-5f37-4dc6-a0c7-7a57b632742e": "2026-12-04T07:17:54.082196+00:00",
 "prace:ff4e78f2-f9cf-4f66-a4cc-2a416c46997b": "2026-12-08T12:02:01.012970+00:00",
 "prace:ff883113-c3d3-46a7-af25-287c5b23cbe9": "2026-12-10T23:18:58.350693+00:00",
@@ -73516,21 +73517,7 @@
 },
 "pending": {
 "fushky": [],
-"robota": [
-{
-"date": null,
-"extra": {},
-"kind": null,
-"location": "Praha",
-"pay_text": "50 000 – 55 000 Kč/měsíc",
-"rate": 327,
-"source": "Prace.cz",
-"text": "Firma: 21 Consult Group s.r.o.",
-"title": "Manažer/ka směny ve Five Guys – až 55 000 Kč měsíčně! 🍔",
-"uid": "prace:a65eb7a9-96f3-4c35-9228-230a2db8776b",
-"url": "https://www.prace.cz/nabidka/a65eb7a9-96f3-4c35-9228-230a2db8776b/"
-}
-]
+"robota": []
 },
 "prints": {
 "001c693a0852bb70": "2026-12-10T13:44:24.383498+00:00",
