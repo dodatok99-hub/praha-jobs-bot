@@ -1,0 +1,362 @@
+// Бот заявок «Віконця та Події Чехія | Заявки» (@vikna_podii_cz_bot) — Supabase Edge Function.
+// Telegram надсилає кожне повідомлення сюди (webhook), бот відповідає одразу, 24/7.
+// Секрет функції: BOT_TOKEN (вставляє власник). Дані — у таблицях vikna_users і vikna_masters.
+// Налаштування webhook: відкрити <URL функції>?setup=1 один раз.
+
+const TOKEN = Deno.env.get("BOT_TOKEN") ?? "";
+const SB_URL = Deno.env.get("SUPABASE_URL") ?? "";
+const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const API = `https://api.telegram.org/bot${TOKEN}/`;
+
+const ADMIN_ID = "7837875121";
+const CHANNELS: Record<string, Record<string, string>> = {
+  vikna: { "Прага": "-1006020081980", "Брно": "-1005904249421" },
+  dity: { "Прага": "-1005606790620", "Брно": "-1005984583575" },
+};
+// VIP: ID або @username через кому (секрет VIP_USERS, необов'язково)
+const VIP = new Set((Deno.env.get("VIP_USERS") ?? "").split(/[,\s]+/).map((x) => x.replace(/^@/, "").toLowerCase()).filter(Boolean));
+
+const CONTACT = "@post_advertisement_admin";
+const FREE_LIMIT = 100;
+const FREE_EVERY = 5 * 24 * 3600 * 1000;
+const SEARCH_EVERY = 24 * 3600 * 1000;
+const MAX_MASTERS_SHOWN = 10;
+
+// ---------- тексти ----------
+const WELCOME = "👋 Вітаємо! Через цього бота ви можете подати оголошення про «віконце» на послуги краси, " +
+  "знайти майстра у своєму районі, додатися в базу майстрів або розмістити захід чи гурток " +
+  "у каналах Праги та Брно.\n\nОберіть, що хочете зробити 👇";
+const BTN_VIKNO = "🔥 Гаряче віконце";
+const BTN_SEARCH = "🔎 Шукаю майстра";
+const BTN_MASTER = "💅 Я майстер — у базу";
+const BTN_PAID = "📢 Реклама / захід / гурток";
+const TEMPLATE = "🔥 Скопіюйте шаблон, заповніть і надішліть одним повідомленням:\n\n" +
+  "<code>Місто: Прага\nРайон: Прага 2\nПослуга: Манікюр з покриттям\nДата/час: Завтра о 14:30\n" +
+  "Ціна зі знижкою: 680 Kč замість 850 Kč\nКонтакт: @ваш_нік або телефон</code>\n\n" +
+  "Місто — Прага або Брно. Скасувати: /cancel";
+const SEARCH_TEMPLATE = "🔎 Скопіюйте шаблон, заповніть і надішліть одним повідомленням:\n\n" +
+  "<code>Місто: Прага\nРайон: Прага 10\nПослуга: Манікюр\nКоли: Завтра після обіду\nКонтакт: @ваш_нік або телефон</code>\n\n" +
+  "Я покажу майстрів вашого району, надішлю їм ваш запит і опублікую його в каналі «Віконця» — " +
+  "майстри напишуть вам самі. Скасувати: /cancel";
+const MASTER_TEMPLATE = "💅 Реєстрація майстра — безкоштовно. Скопіюйте шаблон, заповніть і надішліть:\n\n" +
+  "<code>Ім'я/назва: Олена Nails\nМісто: Прага\nРайони: Прага 2, Прага 10\nПослуги: Манікюр, педикюр\n" +
+  "Контакт: @ваш_нік, Instagram або телефон</code>\n\n" +
+  "Райони — через кому, або «вся Прага» / «все Брно». Клієнти вашого району бачитимуть вас у списку, " +
+  "а їхні запити приходитимуть вам сюди в особисті. Скасувати: /cancel";
+const PAID_INFO = "📢 Розміщення реклами, заходу, гуртка чи садочка в наших каналах «Віконця» та «Дитячий клуб» " +
+  "(Прага і Брно) — платне.\n\nНапишіть одним повідомленням, що хочете розмістити: що це, місто, дати, контакт " +
+  "(можна з фото). Адміністратор отримає заявку і напише вам з умовами та ціною.\n\n" +
+  `Або пишіть одразу: ${CONTACT}\n\nСкасувати: /cancel`;
+const PAID_SENT = `✅ Дякуємо! Заявку передано адміністратору, він скоро з вами зв'яжеться. Контакт: ${CONTACT}`;
+const OVER_100 = "🎉 У каналі вже понад 100 живих підписників! Безкоштовний тестовий період завершено. " +
+  "Вартість розміщення віконця — 150 Kč (або безліміт на місяць — 1 200 Kč). " + `Для оплати напишіть ${CONTACT}`;
+const BAD_FORM = "🤔 Не вдалося прочитати оголошення. Потрібні щонайменше поля «Місто» (Прага або Брно), «Послуга», " +
+  "«Дата/час» і «Контакт». Скопіюйте шаблон ще раз і заповніть його 👇";
+const SEARCH_BAD = "🤔 Не вдалося прочитати запит. Потрібні поля «Місто» (Прага або Брно), «Послуга», «Коли» і «Контакт». " +
+  "Скопіюйте шаблон ще раз 👇";
+const MASTER_BAD = "🤔 Не вдалося прочитати реєстрацію. Потрібні поля «Ім'я/назва», «Місто» (Прага або Брно), «Райони», " +
+  "«Послуги» і «Контакт». Скопіюйте шаблон ще раз 👇";
+const NO_MASTERS = "Поки що в базі немає майстрів вашого району з цією послугою — але запит побачать усі майстри каналу.";
+const CANCELLED = "Скасовано. Щоб почати знову — /start";
+const UNKNOWN = "Натисніть /start, щоб подати віконце, знайти майстра або подати заявку на рекламу.";
+const ERROR = `😔 Не вдалося опублікувати зараз. Заявку передано адміну, він з вами зв'яжеться (${CONTACT}).`;
+
+const FIELDS: Record<string, string> = {
+  "місто": "city", "город": "city", "mesto": "city", "město": "city",
+  "район": "district", "райони": "district", "районы": "district",
+  "послуга": "service", "услуга": "service", "послуги": "service", "услуги": "service",
+  "дата/час": "when", "дата": "when", "час": "when", "коли": "when", "дата/время": "when",
+  "ціна зі знижкою": "price", "ціна": "price", "цена": "price",
+  "контакт": "contact", "запис": "contact", "контакты": "contact",
+  "імя/назва": "name", "імя": "name", "назва": "name", "имя": "name", "імя / назва": "name",
+};
+const SERVICE_TAGS: [RegExp, string][] = [
+  [/манік|маник|нігт|ногт|педик|гель/, "манікюр"],
+  [/ві[ійї]|ресниц|lash/, "вії"],
+  [/бров|брів|брови/, "брови"],
+  [/волос|стриж|фарбув|окраш|укладк|перукар|парикмах|кератин/, "волосся"],
+  [/масаж|массаж/, "масаж"],
+  [/космет|чистк|пілінг|пилинг|обличч|лица/, "косметолог"],
+  [/депіл|депил|епіл|эпил|шугар|воск/, "депіляція"],
+];
+
+// ---------- Telegram ----------
+async function tg(method: string, params: Record<string, unknown>) {
+  const r = await fetch(API + method, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(params),
+  });
+  const d = await r.json();
+  if (!d.ok) throw new Error(`${method}: ${d.description}`);
+  return d.result;
+}
+const send = (chat_id: string | number, text: string, extra: Record<string, unknown> = {}) =>
+  tg("sendMessage", { chat_id, text, parse_mode: "HTML", disable_web_page_preview: true, ...extra });
+async function notifyAdmin(text: string) {
+  try { await send(ADMIN_ID, text); } catch (e) { console.log("admin:", e); }
+}
+
+// ---------- база (PostgREST) ----------
+async function db(path: string, init: RequestInit = {}) {
+  const r = await fetch(`${SB_URL}/rest/v1/${path}`, {
+    ...init,
+    headers: {
+      apikey: SB_KEY, authorization: `Bearer ${SB_KEY}`, "content-type": "application/json",
+      prefer: "resolution=merge-duplicates,return=representation", ...(init.headers ?? {}),
+    },
+  });
+  if (!r.ok) throw new Error(`db ${path}: ${r.status} ${await r.text()}`);
+  const t = await r.text();
+  return t ? JSON.parse(t) : null;
+}
+type U = { id: number; mode: string; last_free: number; last_search: number };
+async function getUser(id: number): Promise<U> {
+  const rows = await db(`vikna_users?id=eq.${id}&select=*`);
+  return rows?.[0] ?? { id, mode: "", last_free: 0, last_search: 0 };
+}
+const saveUser = (u: U) => db("vikna_users", { method: "POST", body: JSON.stringify(u) });
+type M = { user_id: number; name: string; city: string; districts: string[]; district_text: string;
+  services: string[]; service: string; contact: string };
+const getMasters = (city: string): Promise<M[]> => db(`vikna_masters?city=eq.${encodeURIComponent(city)}&select=*`);
+const getMaster = async (id: number): Promise<M | null> => (await db(`vikna_masters?user_id=eq.${id}&select=*`))?.[0] ?? null;
+const saveMaster = (m: M) => db("vikna_masters", { method: "POST", body: JSON.stringify(m) });
+const deleteMaster = (id: number) => db(`vikna_masters?user_id=eq.${id}`, { method: "DELETE" });
+
+// ---------- розбір ----------
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function parseFields(text: string): Record<string, string> {
+  const f: Record<string, string> = {};
+  for (const line of (text ?? "").split("\n")) {
+    const i = line.indexOf(":");
+    if (i < 0) continue;
+    const key = line.slice(0, i).replace(/[^\p{L}\p{N}_/ ]/gu, "").trim().toLowerCase();
+    const field = FIELDS[key];
+    const val = line.slice(i + 1).trim();
+    if (field && val && !(field in f)) f[field] = val.slice(0, 200);
+  }
+  return f;
+}
+function normalizeCity(raw: string): string {
+  const s = (raw ?? "").toLowerCase();
+  if (/праг|prah|prag/.test(s)) return "Прага";
+  if (/брн|brn/.test(s)) return "Брно";
+  return "";
+}
+function parseForm(text: string) {
+  const f = parseFields(text);
+  const city = normalizeCity(f.city);
+  if (!city || !f.service || !f.when || !f.contact) return null;
+  f.city = city;
+  return f;
+}
+function tag(text: string): string {
+  const parts = text.match(/[\p{L}\p{N}_]+/gu) ?? [];
+  return parts.length ? "#" + parts.map((p) => p[0].toUpperCase() + p.slice(1)).join("") : "";
+}
+const serviceTags = (t: string) => SERVICE_TAGS.filter(([re]) => re.test(t.toLowerCase())).map(([, x]) => x);
+function districtTag(city: string, d: string) {
+  d = (d ?? "").trim();
+  if (!d) return "";
+  return tag(normalizeCity(d) ? d : `${city} ${d}`).toLowerCase();
+}
+function hashtags(f: Record<string, string>) {
+  const tags = [tag(f.city)];
+  if (f.district) {
+    const dt = tag(normalizeCity(f.district) ? f.district : `${f.city} ${f.district}`);
+    if (dt && !tags.includes(dt)) tags.push(dt);
+  }
+  for (const t of serviceTags(f.service)) if (!tags.includes(`#${t}`)) tags.push(`#${t}`);
+  return tags.join(" ");
+}
+const ALL_CITY = /(^|[^\p{L}])(вся|все|всі|усі|уся|будь|celá|cela|any|all)([^\p{L}]|$)/iu;
+function parseMaster(text: string): Omit<M, "user_id"> | null {
+  const f = parseFields(text);
+  const city = normalizeCity(f.city);
+  if (!city || !f.name || !f.district || !f.service || !f.contact) return null;
+  const districts = ALL_CITY.test(f.district)
+    ? ["*"]
+    : [...new Set(f.district.split(/[,;]/).filter((d) => d.trim()).map((d) => districtTag(city, d)))].sort();
+  if (!districts.length) return null;
+  return { name: f.name, city, districts, district_text: f.district, services: serviceTags(f.service),
+    service: f.service, contact: f.contact };
+}
+function postText(f: Record<string, string>) {
+  const place = f.city + (f.district ? `, ${f.district}` : "");
+  const lines = ["🔥 <b>ВІЛЬНЕ ВІКОНЦЕ</b>", `🗓 Коли: ${esc(f.when)}`, `💅 Послуга: ${esc(f.service)}`];
+  if (f.price) lines.push(`💰 Ціна: ${esc(f.price)}`);
+  lines.push(`📍 Район: ${esc(place)}`, `📲 Запис: ${esc(f.contact)}`, "", hashtags(f), "",
+    "📩 Своє віконце можна подати через @vikna_podii_cz_bot");
+  return lines.join("\n");
+}
+function searchText(f: Record<string, string>) {
+  const place = f.city + (f.district ? `, ${f.district}` : "");
+  return ["🔎 <b>ШУКАЮ МАЙСТРА</b>", `💅 Послуга: ${esc(f.service)}`, `🗓 Коли: ${esc(f.when)}`,
+    `📍 Район: ${esc(place)}`, `📲 Контакт: ${esc(f.contact)}`, "", hashtags(f) + " #шукаюмайстра", "",
+    "💅 Майстри, пишіть напряму! Щоб отримувати такі запити в особисті — зареєструйтесь у @vikna_podii_cz_bot"].join("\n");
+}
+// deno-lint-ignore no-explicit-any
+function who(u: any) {
+  const name = esc([u.first_name, u.last_name].filter(Boolean).join(" ") || "без імені");
+  return `${name}${u.username ? " @" + u.username : ""} (id <a href="tg://user?id=${u.id}">${u.id}</a>)`;
+}
+// deno-lint-ignore no-explicit-any
+const isVip = (u: any) => VIP.has(String(u.id)) || VIP.has((u.username ?? "").toLowerCase());
+const fmt = (ms: number) => new Date(ms).toLocaleString("uk-UA", { timeZone: "Europe/Prague", dateStyle: "short", timeStyle: "short" });
+
+// ---------- сценарії ----------
+const menu = (chat: number) => send(chat, WELCOME, { reply_markup: { inline_keyboard: [
+  [{ text: BTN_VIKNO, callback_data: "vikno" }], [{ text: BTN_SEARCH, callback_data: "search" }],
+  [{ text: BTN_MASTER, callback_data: "master" }], [{ text: BTN_PAID, callback_data: "paid" }],
+] } });
+
+// deno-lint-ignore no-explicit-any
+async function handleVikno(u: U, user: any, chat: number, text: string) {
+  const f = parseForm(text);
+  if (!f) { await send(chat, BAD_FORM); await send(chat, TEMPLATE); return; }
+  u.mode = "";
+  const city = f.city, channel = CHANNELS.vikna[city], body = postText(f);
+  let count = 0;
+  try { count = Number(await tg("getChatMemberCount", { chat_id: channel })); } catch (e) {
+    await notifyAdmin(`⚠️ Не вдалося дізнатися підписників «Віконця ${city}»: ${esc(String(e))}\nЗаявка від ${who(user)}:\n\n${body}`);
+    await send(chat, ERROR); return;
+  }
+  const vip = isVip(user);
+  if (count >= FREE_LIMIT && !vip) {
+    await send(chat, OVER_100);
+    await notifyAdmin(`💰 Заявка на платне віконце (${city}, у каналі ${count} підписників) від ${who(user)}:\n\n${body}`);
+    return;
+  }
+  const now = Date.now();
+  if (!vip && now - (u.last_free || 0) < FREE_EVERY) {
+    await send(chat, `⏳ Безкоштовно можна публікувати одне віконце раз на 5 днів. Наступне — після ${fmt(u.last_free + FREE_EVERY)}.\n` +
+      `Потрібно частіше? Напишіть ${CONTACT}`);
+    return;
+  }
+  try { await tg("sendMessage", { chat_id: channel, text: body, parse_mode: "HTML", disable_web_page_preview: true }); } catch (e) {
+    await notifyAdmin(`⚠️ Не вдалося опублікувати у «Віконця ${city}»: ${esc(String(e))}\nЗаявка від ${who(user)}:\n\n${body}`);
+    await send(chat, ERROR); return;
+  }
+  if (!vip) u.last_free = now;
+  await send(chat, `✅ Ваше віконце опубліковано в каналі «Віконця ${city}». Дякуємо!`);
+  await notifyAdmin(`✅ Опубліковано у «Віконця ${city}» (${vip ? "VIP" : `безкоштовно, у каналі ${count} підписників`}) від ${who(user)}:\n\n${body}`);
+}
+
+// deno-lint-ignore no-explicit-any
+async function handleSearch(u: U, user: any, chat: number, text: string) {
+  const f = parseForm(text);
+  if (!f) { await send(chat, SEARCH_BAD); await send(chat, SEARCH_TEMPLATE); return; }
+  u.mode = "";
+  const now = Date.now();
+  if (!isVip(user) && now - (u.last_search || 0) < SEARCH_EVERY) {
+    await send(chat, `⏳ Безкоштовно можна подати один запит на добу. Наступний — після ${fmt(u.last_search + SEARCH_EVERY)}.`);
+    return;
+  }
+  const body = searchText(f);
+  const wantD = districtTag(f.city, f.district ?? ""), wantS = serviceTags(f.service);
+  const found = (await getMasters(f.city)).filter((m) =>
+    m.user_id !== user.id &&
+    (!wantD || m.districts.includes("*") || m.districts.includes(wantD)) &&
+    (!wantS.length || !m.services.length || m.services.some((s) => wantS.includes(s)))
+  ).sort((a, b) => Number(a.districts.includes("*")) - Number(b.districts.includes("*")));
+  if (found.length) {
+    const lines = ["👩‍🎨 <b>Майстри вашого району:</b>", ...found.slice(0, MAX_MASTERS_SHOWN).map((m) =>
+      `• <b>${esc(m.name)}</b> — ${esc(m.service)} (${esc(m.district_text)})\n  📲 ${esc(m.contact)}`)];
+    if (found.length > MAX_MASTERS_SHOWN) lines.push(`…і ще ${found.length - MAX_MASTERS_SHOWN}. Вони також отримали ваш запит.`);
+    await send(chat, lines.join("\n"));
+  } else await send(chat, NO_MASTERS);
+  let sent = 0;
+  for (const m of found) {
+    try { await send(m.user_id, "🔔 <b>Новий запит клієнта у вашому районі</b>\n\n" + body); sent++; } catch (e) { console.log("master:", e); }
+  }
+  let posted = false;
+  try { await tg("sendMessage", { chat_id: CHANNELS.vikna[f.city], text: body, parse_mode: "HTML", disable_web_page_preview: true }); posted = true; }
+  catch (e) { await notifyAdmin(`⚠️ Не вдалося опублікувати запит у «Віконця ${f.city}»: ${esc(String(e))}`); }
+  u.last_search = now;
+  if (posted) await send(chat, `📣 Ваш запит опубліковано в каналі «Віконця ${f.city}»${sent ? `, майстрам надіслано: ${sent}` : ""}. Майстри напишуть вам на вказаний контакт.`);
+  else if (sent) await send(chat, `✅ Запит надіслано майстрам вашого району: ${sent}.`);
+  await notifyAdmin(`🔎 Запит «шукаю майстра» від ${who(user)} (майстрам: ${sent}, у канал: ${posted ? "так" : "ні"}):\n\n${body}`);
+}
+
+// deno-lint-ignore no-explicit-any
+async function handleMaster(u: U, user: any, chat: number, text: string) {
+  const m = parseMaster(text);
+  if (!m) { await send(chat, MASTER_BAD); await send(chat, MASTER_TEMPLATE); return; }
+  const isNew = !(await getMaster(user.id));
+  await saveMaster({ user_id: user.id, ...m });
+  u.mode = "";
+  await send(chat, `✅ Вас додано в базу майстрів (${m.city}: ${esc(m.district_text)}). Запити клієнтів вашого району ` +
+    `приходитимуть сюди.\nОновити дані — знову натисніть «${BTN_MASTER}» у /start. Видалитися з бази — /delete_master`);
+  await notifyAdmin(`💅 ${isNew ? "Новий майстер" : "Майстер оновив дані"}: ${who(user)}\n` +
+    `${esc(m.name)} — ${esc(m.service)}, ${m.city}: ${esc(m.district_text)}, ${esc(m.contact)}`);
+}
+
+// deno-lint-ignore no-explicit-any
+async function handleUpdate(upd: any) {
+  const cq = upd.callback_query;
+  if (cq) {
+    const user = cq.from, chat = cq.message.chat.id;
+    try { await tg("answerCallbackQuery", { callback_query_id: cq.id }); } catch { /* ignore */ }
+    const u = await getUser(user.id);
+    if (cq.data === "vikno") { u.mode = "vikno"; await send(chat, TEMPLATE); }
+    else if (cq.data === "paid") { u.mode = "paid"; await send(chat, PAID_INFO); }
+    else if (cq.data === "search") { u.mode = "search"; await send(chat, SEARCH_TEMPLATE); }
+    else if (cq.data === "master") {
+      u.mode = "master";
+      const m = await getMaster(user.id);
+      if (m) await send(chat, `Ви вже в базі: <b>${esc(m.name)}</b> — ${esc(m.service)}, ${m.city}: ${esc(m.district_text)}. ` +
+        "Надішліть шаблон ще раз, щоб оновити, або /delete_master, щоб видалитися.");
+      await send(chat, MASTER_TEMPLATE);
+    }
+    await saveUser(u);
+    return;
+  }
+  const msg = upd.message;
+  if (!msg || msg.chat?.type !== "private" || !msg.from) return;
+  const user = msg.from, chat = msg.chat.id;
+  const text = (msg.text ?? "").trim();
+  const u = await getUser(user.id);
+  const cmd = text.startsWith("/") ? text.split(/\s/)[0].split("@")[0].toLowerCase() : "";
+  if (cmd === "/start") { u.mode = ""; await menu(chat); }
+  else if (cmd === "/cancel") { u.mode = ""; await send(chat, CANCELLED); }
+  else if (cmd === "/delete_master") { u.mode = ""; await deleteMaster(user.id); await send(chat, "Вас видалено з бази майстрів."); }
+  else if (u.mode === "vikno") await handleVikno(u, user, chat, text || msg.caption || "");
+  else if (u.mode === "search") await handleSearch(u, user, chat, text);
+  else if (u.mode === "master") await handleMaster(u, user, chat, text);
+  else if (u.mode === "paid") {
+    await notifyAdmin(`📢 Нова заявка на рекламу / захід / гурток від ${who(user)} 👇`);
+    try { await tg("forwardMessage", { chat_id: ADMIN_ID, from_chat_id: chat, message_id: msg.message_id }); } catch (e) {
+      await notifyAdmin(`Не вдалося переслати: ${esc(String(e))}\nТекст: ${esc(msg.text ?? msg.caption ?? "(без тексту)")}`);
+    }
+    u.mode = "";
+    await send(chat, PAID_SENT);
+  } else if (text && parseForm(text)) await handleVikno(u, user, chat, text);
+  else await send(chat, UNKNOWN);
+  await saveUser(u);
+}
+
+async function secret(): Promise<string> {
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("vikna-webhook:" + TOKEN));
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 48);
+}
+
+Deno.serve(async (req) => {
+  const url = new URL(req.url);
+  if (!TOKEN) return new Response("BOT_TOKEN не задано (Edge Functions → Secrets)", { status: 500 });
+  if (req.method === "GET") {
+    if (url.searchParams.get("setup") === "1") {
+      const hook = `${SB_URL}/functions/v1/vikna-bot`;
+      const r = await tg("setWebhook", { url: hook, secret_token: await secret(),
+        allowed_updates: ["message", "callback_query"], drop_pending_updates: false });
+      const info = await tg("getWebhookInfo", {});
+      const chans: string[] = [];
+      for (const [k, v] of Object.entries(CHANNELS)) for (const [city, id] of Object.entries(v)) {
+        try { chans.push(`${k}/${city}: ${await tg("getChatMemberCount", { chat_id: id })}`); } catch (e) { chans.push(`${k}/${city}: ${e}`); }
+      }
+      return new Response(`setWebhook: ${r}\nurl: ${info.url}\npending: ${info.pending_update_count}\n${chans.join("\n")}`,
+        { headers: { "content-type": "text/plain; charset=utf-8" } });
+    }
+    return new Response("ok");
+  }
+  if (req.headers.get("x-telegram-bot-api-secret-token") !== await secret()) return new Response("forbidden", { status: 403 });
+  try { await handleUpdate(await req.json()); } catch (e) { console.log("update error:", e); }
+  return new Response("ok");
+});
