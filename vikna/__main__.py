@@ -2,7 +2,10 @@
 
 Через /start людина обирає:
   1) гаряче «віконце» до майстра краси → бот публікує його в канал «Віконця Прага» або «Віконця Брно»;
-  2) платне розміщення реклами / заходу / гуртка → бот пояснює умови і пересилає заявку адміну.
+  2) платне розміщення реклами / заходу / гуртка → бот пояснює умови і пересилає заявку адміну;
+  3) «Шукаю майстра» → бот показує зареєстрованих майстрів району, надсилає їм запит в особисті
+     і публікує запит у «Віконця» (безкоштовно, 1 раз на добу від людини);
+  4) «Я майстер» → безкоштовна реєстрація в базі майстрів (місто, район(и), послуги, контакт).
 
 Правила для віконець:
   • у каналі менше 100 підписників — безкоштовно, з хештегами, не частіше 1 разу на 5 днів від однієї людини,
@@ -11,10 +14,13 @@
     а заявка йде адміну.
 
 Працює на GitHub Actions: кожні 5 хвилин запускається, ~4,5 хв слухає Telegram (long polling) і зберігає
-стан у state/vikna_state.json. Окремий від «гейм бота» проєкт, свій токен BOT_TOKEN.
+стан у state/vikna_state.enc (зашифровано ключем, похідним від BOT_TOKEN: репозиторій публічний,
+а там ID людей і контакти майстрів). Окремий від «гейм бота» проєкт, свій токен BOT_TOKEN.
 """
 from __future__ import annotations
 
+import base64
+import hashlib
 import html
 import json
 import os
@@ -40,14 +46,45 @@ RUN_SECONDS = int(os.environ.get("RUN_SECONDS") or 270)
 CONTACT = "@post_advertisement_admin"
 FREE_LIMIT = 100                 # підписників: менше — безкоштовно
 FREE_EVERY = 5 * 24 * 3600       # 1 безкоштовне віконце на 5 днів від однієї людини
-STATE = Path(__file__).resolve().parent.parent / "state" / "vikna_state.json"
+STATE = Path(__file__).resolve().parent.parent / "state" / "vikna_state.enc"
+SEARCH_EVERY = 24 * 3600         # запит «шукаю майстра» — 1 раз на добу від людини
+MAX_MASTERS_SHOWN = 10
 API = f"https://api.telegram.org/bot{TOKEN}/"
 
 # ---------- тексти ----------
 WELCOME = ("👋 Вітаємо! Через цього бота ви можете подати оголошення про «віконце» на послуги краси, "
-           "захід або гурток у каналах Праги та Брно.\n\nОберіть, що хочете зробити 👇")
+           "знайти майстра у своєму районі, додатися в базу майстрів або розмістити захід чи гурток "
+           "у каналах Праги та Брно.\n\nОберіть, що хочете зробити 👇")
 BTN_VIKNO = "🔥 Гаряче віконце"
 BTN_PAID = "📢 Реклама / захід / гурток"
+BTN_SEARCH = "🔎 Шукаю майстра"
+BTN_MASTER = "💅 Я майстер — у базу"
+SEARCH_TEMPLATE = ("🔎 Скопіюйте шаблон, заповніть і надішліть одним повідомленням:\n\n"
+                   "<code>Місто: Прага\n"
+                   "Район: Прага 10\n"
+                   "Послуга: Манікюр\n"
+                   "Коли: Завтра після обіду\n"
+                   "Контакт: @ваш_нік або телефон</code>\n\n"
+                   "Я покажу майстрів вашого району, надішлю їм ваш запит і опублікую його в каналі «Віконця» — "
+                   "майстри напишуть вам самі. Скасувати: /cancel")
+MASTER_TEMPLATE = ("💅 Реєстрація майстра — безкоштовно. Скопіюйте шаблон, заповніть і надішліть:\n\n"
+                   "<code>Ім'я/назва: Олена Nails\n"
+                   "Місто: Прага\n"
+                   "Райони: Прага 2, Прага 10\n"
+                   "Послуги: Манікюр, педикюр\n"
+                   "Контакт: @ваш_нік, Instagram або телефон</code>\n\n"
+                   "Райони — через кому, або «вся Прага» / «все Брно». Клієнти вашого району бачитимуть вас у списку, "
+                   "а їхні запити приходитимуть вам сюди в особисті. Скасувати: /cancel")
+MASTER_SAVED = ("✅ Вас додано в базу майстрів ({city}: {districts}). Запити клієнтів вашого району "
+                "приходитимуть сюди.\nОновити дані — знову натисніть «{btn}» у /start. Видалитися з бази — /delete_master")
+MASTER_DELETED = "Вас видалено з бази майстрів."
+MASTER_BAD = ("🤔 Не вдалося прочитати реєстрацію. Потрібні поля «Ім'я/назва», «Місто» (Прага або Брно), «Райони», "
+              "«Послуги» і «Контакт». Скопіюйте шаблон ще раз 👇")
+SEARCH_BAD = ("🤔 Не вдалося прочитати запит. Потрібні поля «Місто» (Прага або Брно), «Послуга», «Коли» і «Контакт». "
+              "Скопіюйте шаблон ще раз 👇")
+SEARCH_TOO_SOON = "⏳ Безкоштовно можна подати один запит на добу. Наступний — після {date}."
+SEARCH_POSTED = "📣 Ваш запит опубліковано в каналі «Віконця {city}»{sent}. Майстри напишуть вам на вказаний контакт."
+NO_MASTERS = "Поки що в базі немає майстрів вашого району з цією послугою — але запит побачать усі майстри каналу."
 TEMPLATE = ("🔥 Скопіюйте шаблон, заповніть і надішліть одним повідомленням:\n\n"
             "<code>Місто: Прага\n"
             "Район: Прага 2\n"
@@ -71,7 +108,7 @@ TOO_SOON = ("⏳ Безкоштовно можна публікувати одн
 BAD_FORM = ("🤔 Не вдалося прочитати оголошення. Потрібні щонайменше поля «Місто» (Прага або Брно), «Послуга», "
             "«Дата/час» і «Контакт». Скопіюйте шаблон ще раз і заповніть його 👇")
 CANCELLED = "Скасовано. Щоб почати знову — /start"
-UNKNOWN = "Натисніть /start, щоб подати віконце або заявку на рекламу."
+UNKNOWN = "Натисніть /start, щоб подати віконце, знайти майстра або подати заявку на рекламу."
 ERROR = f"😔 Не вдалося опублікувати зараз. Заявку передано адміну, він з вами зв'яжеться ({CONTACT})."
 
 FIELDS = {  # ключ у шаблоні → поле
@@ -81,6 +118,9 @@ FIELDS = {  # ключ у шаблоні → поле
     "дата/час": "when", "дата": "when", "час": "when", "коли": "when", "дата/время": "when",
     "ціна зі знижкою": "price", "ціна": "price", "цена": "price",
     "контакт": "contact", "запис": "contact", "контакты": "contact",
+    "райони": "district", "районы": "district",
+    "послуги": "service", "услуги": "service",
+    "імя/назва": "name", "імя": "name", "назва": "name", "имя": "name", "імя / назва": "name",
 }
 SERVICE_TAGS = [  # слово в послузі → хештег (як у закріпленому пості групи)
     (r"манік|маник|нігт|ногт|педик|гель", "манікюр"),
@@ -94,19 +134,29 @@ SERVICE_TAGS = [  # слово в послузі → хештег (як у за�
 
 
 # ---------- стан ----------
+def _fernet():
+    from cryptography.fernet import Fernet
+    key = hashlib.sha256(("vikna-state:" + TOKEN).encode()).digest()
+    return Fernet(base64.urlsafe_b64encode(key))
+
+
 def load_state() -> dict:
     try:
-        st = json.loads(STATE.read_text())
-    except (FileNotFoundError, ValueError):
+        st = json.loads(_fernet().decrypt(STATE.read_bytes()))
+    except FileNotFoundError:
+        st = {}
+    except Exception as e:  # noqa: BLE001 — інший токен або пошкоджений файл
+        print("Стан не прочитано, починаю з нуля:", e)
         st = {}
     st.setdefault("offset", 0)
-    st.setdefault("users", {})   # id → {"mode": "vikno"|"paid"|"", "last_free": ts}
+    st.setdefault("users", {})    # id → {"mode": ..., "last_free": ts, "last_search": ts}
+    st.setdefault("masters", {})  # id → {"name","city","districts":[...],"services":[...],"service","contact"}
     return st
 
 
 def save_state(st: dict) -> None:
     STATE.parent.mkdir(exist_ok=True)
-    STATE.write_text(json.dumps(st, ensure_ascii=False, indent=1, sort_keys=True) + "\n")
+    STATE.write_bytes(_fernet().encrypt(json.dumps(st, ensure_ascii=False, sort_keys=True).encode()))
 
 
 # ---------- Telegram ----------
@@ -139,9 +189,9 @@ def member_count(chat_id: str) -> int:
 
 
 # ---------- розбір і текст поста ----------
-def parse_form(text: str) -> dict | None:
+def parse_fields(text: str) -> dict:
     form: dict[str, str] = {}
-    for line in text.splitlines():
+    for line in (text or "").splitlines():
         if ":" not in line:
             continue
         key, val = line.split(":", 1)
@@ -150,6 +200,11 @@ def parse_form(text: str) -> dict | None:
         val = val.strip()
         if field and val and field not in form:
             form[field] = val[:200]
+    return form
+
+
+def parse_form(text: str) -> dict | None:
+    form = parse_fields(text)
     city = normalize_city(form.get("city", ""))
     if not city or not all(form.get(k) for k in ("service", "when", "contact")):
         return None
@@ -187,6 +242,80 @@ def hashtags(form: dict) -> str:
     return " ".join(tags)
 
 
+def service_tags(text: str) -> list[str]:
+    s = text.lower()
+    return [t for pattern, t in SERVICE_TAGS if re.search(pattern, s)]
+
+
+ALL_CITY = re.compile(r"\b(вся|все|всі|усі|уся|будь|celá|cela|any|all)\b", re.I)
+
+
+def district_tag(city: str, district: str) -> str:
+    d = district.strip()
+    if not d:
+        return ""
+    return tag(d if normalize_city(d) else f"{city} {d}").lower()
+
+
+def parse_master(text: str) -> dict | None:
+    f = parse_fields(text)
+    city = normalize_city(f.get("city", ""))
+    if not city or not all(f.get(k) for k in ("name", "district", "service", "contact")):
+        return None
+    raw = f["district"]
+    if ALL_CITY.search(raw):
+        districts = ["*"]
+    else:
+        districts = sorted({district_tag(city, d) for d in re.split(r"[,;]", raw) if d.strip()})
+    if not districts:
+        return None
+    return {"name": f["name"], "city": city, "districts": districts, "district_text": raw,
+            "services": service_tags(f["service"]), "service": f["service"], "contact": f["contact"]}
+
+
+def matching_masters(st: dict, form: dict) -> list[tuple[str, dict]]:
+    want_d = district_tag(form["city"], form.get("district", ""))
+    want_s = set(service_tags(form["service"]))
+    out = []
+    for uid, m in st["masters"].items():
+        if m["city"] != form["city"]:
+            continue
+        if want_d and "*" not in m["districts"] and want_d not in m["districts"]:
+            continue
+        if want_s and m["services"] and not want_s & set(m["services"]):
+            continue
+        out.append((uid, m))
+    # спершу майстри саме цього району, потім «уся Прага»
+    out.sort(key=lambda x: "*" in x[1]["districts"])
+    return out
+
+
+def masters_list_text(found: list[tuple[str, dict]]) -> str:
+    e = html.escape
+    lines = ["👩‍🎨 <b>Майстри вашого району:</b>"]
+    for _, m in found[:MAX_MASTERS_SHOWN]:
+        lines.append(f"• <b>{e(m['name'])}</b> — {e(m['service'])} ({e(m['district_text'])})\n  📲 {e(m['contact'])}")
+    if len(found) > MAX_MASTERS_SHOWN:
+        lines.append(f"…і ще {len(found) - MAX_MASTERS_SHOWN}. Вони також отримали ваш запит.")
+    return "\n".join(lines)
+
+
+def search_text(form: dict) -> str:
+    e = html.escape
+    place = form["city"] + (f", {form['district']}" if form.get("district") else "")
+    return "\n".join([
+        "🔎 <b>ШУКАЮ МАЙСТРА</b>",
+        f"💅 Послуга: {e(form['service'])}",
+        f"🗓 Коли: {e(form['when'])}",
+        f"📍 Район: {e(place)}",
+        f"📲 Контакт: {e(form['contact'])}",
+        "",
+        hashtags(form) + " #шукаюмайстра",
+        "",
+        "💅 Майстри, пишіть напряму! Щоб отримувати такі запити в особисті — зареєструйтесь у боті заявок.",
+    ])
+
+
 def post_text(form: dict) -> str:
     e = html.escape
     place = form["city"] + (f", {form['district']}" if form.get("district") else "")
@@ -218,6 +347,8 @@ def is_vip(user: dict) -> bool:
 def menu(chat_id) -> None:
     send(chat_id, WELCOME, reply_markup={"inline_keyboard": [
         [{"text": BTN_VIKNO, "callback_data": "vikno"}],
+        [{"text": BTN_SEARCH, "callback_data": "search"}],
+        [{"text": BTN_MASTER, "callback_data": "master"}],
         [{"text": BTN_PAID, "callback_data": "paid"}],
     ]})
 
@@ -274,6 +405,62 @@ def handle_vikno(st: dict, user: dict, chat_id, text: str) -> None:
     notify_admin(f"✅ Опубліковано у «Віконця {city}» ({kind}) від {who(user)}:\n\n{body}")
 
 
+def handle_search(st: dict, user: dict, chat_id, text: str) -> None:
+    form = parse_form(text)
+    if not form:
+        send(chat_id, SEARCH_BAD)
+        send(chat_id, SEARCH_TEMPLATE)
+        return
+    u = st["users"].setdefault(str(user["id"]), {})
+    u["mode"] = ""
+    now = time.time()
+    if not is_vip(user) and now - u.get("last_search", 0) < SEARCH_EVERY:
+        nxt = time.strftime("%d.%m.%Y %H:%M", time.localtime(u["last_search"] + SEARCH_EVERY))
+        send(chat_id, SEARCH_TOO_SOON.format(date=nxt))
+        return
+    body = search_text(form)
+    found = [x for x in matching_masters(st, form) if x[0] != str(user["id"])]
+    send(chat_id, masters_list_text(found) if found else NO_MASTERS)
+    sent = 0
+    for uid, _ in found:
+        try:
+            send(uid, "🔔 <b>Новий запит клієнта у вашому районі</b>\n\n" + body)
+            sent += 1
+        except Exception as e:  # noqa: BLE001 — майстер міг заблокувати бота
+            print("Майстру не надіслано:", e)
+    city = form["city"]
+    channel = CHANNELS["vikna"][city]
+    posted = False
+    if channel:
+        try:
+            tg("sendMessage", chat_id=channel, text=body, parse_mode="HTML", disable_web_page_preview=True)
+            posted = True
+        except Exception as e:  # noqa: BLE001
+            notify_admin(f"⚠️ Не вдалося опублікувати запит у «Віконця {city}»: {html.escape(str(e))}")
+    u["last_search"] = now
+    if posted:
+        send(chat_id, SEARCH_POSTED.format(city=city, sent=f" і надіслано {sent} майстрам" if sent else ""))
+    elif sent:
+        send(chat_id, f"✅ Запит надіслано {sent} майстрам вашого району.")
+    notify_admin(f"🔎 Запит «шукаю майстра» від {who(user)} (майстрам: {sent}, у канал: {'так' if posted else 'ні'}):\n\n{body}")
+
+
+def handle_master(st: dict, user: dict, chat_id, text: str) -> None:
+    m = parse_master(text)
+    if not m:
+        send(chat_id, MASTER_BAD)
+        send(chat_id, MASTER_TEMPLATE)
+        return
+    uid = str(user["id"])
+    new = uid not in st["masters"]
+    st["masters"][uid] = m
+    st["users"].setdefault(uid, {})["mode"] = ""
+    send(chat_id, MASTER_SAVED.format(city=m["city"], districts=html.escape(m["district_text"]), btn=BTN_MASTER))
+    e = html.escape
+    notify_admin(f"💅 {'Новий майстер' if new else 'Майстер оновив дані'}: {who(user)}\n"
+                 f"{e(m['name'])} — {e(m['service'])}, {m['city']}: {e(m['district_text'])}, {e(m['contact'])}")
+
+
 def handle_paid(st: dict, user: dict, msg: dict) -> None:
     chat_id = msg["chat"]["id"]
     notify_admin(f"📢 Нова заявка на рекламу / захід / гурток від {who(user)} 👇")
@@ -302,6 +489,17 @@ def handle_update(st: dict, upd: dict) -> None:
         elif cq.get("data") == "paid":
             u["mode"] = "paid"
             send(chat_id, PAID_INFO)
+        elif cq.get("data") == "search":
+            u["mode"] = "search"
+            send(chat_id, SEARCH_TEMPLATE)
+        elif cq.get("data") == "master":
+            u["mode"] = "master"
+            m = st["masters"].get(str(user["id"]))
+            if m:
+                send(chat_id, f"Ви вже в базі: <b>{html.escape(m['name'])}</b> — {html.escape(m['service'])}, "
+                              f"{m['city']}: {html.escape(m['district_text'])}. Надішліть шаблон ще раз, щоб оновити, "
+                              "або /delete_master, щоб видалитися.")
+            send(chat_id, MASTER_TEMPLATE)
         return
 
     msg = upd.get("message")
@@ -317,6 +515,14 @@ def handle_update(st: dict, upd: dict) -> None:
     elif cmd == "/cancel":
         u["mode"] = ""
         send(chat_id, CANCELLED)
+    elif cmd == "/delete_master":
+        u["mode"] = ""
+        st["masters"].pop(str(user["id"]), None)
+        send(chat_id, MASTER_DELETED)
+    elif u.get("mode") == "search":
+        handle_search(st, user, chat_id, text)
+    elif u.get("mode") == "master":
+        handle_master(st, user, chat_id, text)
     elif u.get("mode") == "vikno":
         handle_vikno(st, user, chat_id, text or msg.get("caption", ""))
     elif u.get("mode") == "paid":
