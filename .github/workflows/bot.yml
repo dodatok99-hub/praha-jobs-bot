@@ -1,0 +1,45 @@
+name: Бот заявок (Віконця та Події Чехія)
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"    # кожні 5 хв; кожен запуск ~4,5 хв слухає Telegram
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vikna-bot
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests==2.32.3
+      - name: Обробка заявок
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          ADMIN_ID: ${{ secrets.ADMIN_ID }}
+          PRAHA_VIKNA_ID: ${{ secrets.PRAHA_VIKNA_ID }}
+          PRAHA_DITY_ID: ${{ secrets.PRAHA_DITY_ID }}
+          BRNO_VIKNA_ID: ${{ secrets.BRNO_VIKNA_ID }}
+          BRNO_DITY_ID: ${{ secrets.BRNO_DITY_ID }}
+          VIP_USERS: ${{ secrets.VIP_USERS || vars.VIP_USERS }}
+          RUN_SECONDS: "270"
+        run: python -m vikna
+      - name: Зберегти стан
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/vikna_state.json 2>/dev/null || true
+          git diff --cached --quiet && exit 0
+          git commit -m "state: бот заявок — оновлено стан"
+          for i in 1 2 3; do git pull --rebase -q && git push && exit 0; sleep 5; done
+          exit 1

@@ -1,0 +1,367 @@
+"""Бот заявок «Віконця та Події Чехія | Заявки».
+
+Через /start людина обирає:
+  1) гаряче «віконце» до майстра краси → бот публікує його в канал «Віконця Прага» або «Віконця Брно»;
+  2) платне розміщення реклами / заходу / гуртка → бот пояснює умови і пересилає заявку адміну.
+
+Правила для віконець:
+  • у каналі менше 100 підписників — безкоштовно, з хештегами, не частіше 1 разу на 5 днів від однієї людини,
+    копія йде адміну;
+  • 100 і більше — автоматично публікуються лише віконця від VIP_USERS, решта отримує повідомлення про оплату,
+    а заявка йде адміну.
+
+Працює на GitHub Actions: кожні 5 хвилин запускається, ~4,5 хв слухає Telegram (long polling) і зберігає
+стан у state/vikna_state.json. Окремий від «гейм бота» проєкт, свій токен BOT_TOKEN.
+"""
+from __future__ import annotations
+
+import html
+import json
+import os
+import re
+import sys
+import time
+from pathlib import Path
+
+import requests
+
+TOKEN = os.environ.get("BOT_TOKEN", "")
+ADMIN_ID = os.environ.get("ADMIN_ID", "").strip()
+CHANNELS = {
+    "vikna": {"Прага": os.environ.get("PRAHA_VIKNA_ID", "").strip(),
+              "Брно": os.environ.get("BRNO_VIKNA_ID", "").strip()},
+    "dity": {"Прага": os.environ.get("PRAHA_DITY_ID", "").strip(),
+             "Брно": os.environ.get("BRNO_DITY_ID", "").strip()},
+}
+VIP_USERS = {x.strip().lstrip("@").lower() for x in re.split(r"[,\s]+", os.environ.get("VIP_USERS", "")) if x.strip()}
+DRY_RUN = bool(os.environ.get("DRY_RUN"))
+RUN_SECONDS = int(os.environ.get("RUN_SECONDS") or 270)
+
+CONTACT = "@post_advertisement_admin"
+FREE_LIMIT = 100                 # підписників: менше — безкоштовно
+FREE_EVERY = 5 * 24 * 3600       # 1 безкоштовне віконце на 5 днів від однієї людини
+STATE = Path(__file__).resolve().parent.parent / "state" / "vikna_state.json"
+API = f"https://api.telegram.org/bot{TOKEN}/"
+
+# ---------- тексти ----------
+WELCOME = ("👋 Вітаємо! Через цього бота ви можете подати оголошення про «віконце» на послуги краси, "
+           "захід або гурток у каналах Праги та Брно.\n\nОберіть, що хочете зробити 👇")
+BTN_VIKNO = "🔥 Гаряче віконце"
+BTN_PAID = "📢 Реклама / захід / гурток"
+TEMPLATE = ("🔥 Скопіюйте шаблон, заповніть і надішліть одним повідомленням:\n\n"
+            "<code>Місто: Прага\n"
+            "Район: Прага 2\n"
+            "Послуга: Манікюр з покриттям\n"
+            "Дата/час: Завтра о 14:30\n"
+            "Ціна зі знижкою: 680 Kč замість 850 Kč\n"
+            "Контакт: @ваш_нік або телефон</code>\n\n"
+            "Місто — Прага або Брно. Скасувати: /cancel")
+PAID_INFO = ("📢 Розміщення реклами, заходу, гуртка чи садочка в наших каналах «Віконця» та «Дитячий клуб» "
+             "(Прага і Брно) — платне.\n\n"
+             "Напишіть одним повідомленням, що хочете розмістити: що це, місто, дати, контакт "
+             "(можна з фото). Адміністратор отримає заявку і напише вам з умовами та ціною.\n\n"
+             f"Або пишіть одразу: {CONTACT}\n\nСкасувати: /cancel")
+PAID_SENT = f"✅ Дякуємо! Заявку передано адміністратору, він скоро з вами зв'яжеться. Контакт: {CONTACT}"
+OVER_100 = ("🎉 У каналі вже понад 100 живих підписників! Безкоштовний тестовий період завершено. "
+            "Вартість розміщення віконця — 150 Kč (або безліміт на місяць — 1 200 Kč). "
+            f"Для оплати напишіть {CONTACT}")
+POSTED = "✅ Ваше віконце опубліковано в каналі «Віконця {city}». Дякуємо!"
+TOO_SOON = ("⏳ Безкоштовно можна публікувати одне віконце раз на 5 днів. Наступне — після {date}.\n"
+            f"Потрібно частіше? Напишіть {CONTACT}")
+BAD_FORM = ("🤔 Не вдалося прочитати оголошення. Потрібні щонайменше поля «Місто» (Прага або Брно), «Послуга», "
+            "«Дата/час» і «Контакт». Скопіюйте шаблон ще раз і заповніть його 👇")
+CANCELLED = "Скасовано. Щоб почати знову — /start"
+UNKNOWN = "Натисніть /start, щоб подати віконце або заявку на рекламу."
+ERROR = f"😔 Не вдалося опублікувати зараз. Заявку передано адміну, він з вами зв'яжеться ({CONTACT})."
+
+FIELDS = {  # ключ у шаблоні → поле
+    "місто": "city", "город": "city", "mesto": "city", "město": "city",
+    "район": "district",
+    "послуга": "service", "услуга": "service",
+    "дата/час": "when", "дата": "when", "час": "when", "коли": "when", "дата/время": "when",
+    "ціна зі знижкою": "price", "ціна": "price", "цена": "price",
+    "контакт": "contact", "запис": "contact", "контакты": "contact",
+}
+SERVICE_TAGS = [  # слово в послузі → хештег (як у закріпленому пості групи)
+    (r"манік|маник|нігт|ногт|педик|гель", "манікюр"),
+    (r"ві[ійї]|ресниц|lash", "вії"),
+    (r"бров|брів|брови", "брови"),
+    (r"волос|стриж|фарбув|окраш|укладк|перукар|парикмах|кератин|ботокс для волосся", "волосся"),
+    (r"масаж|массаж", "масаж"),
+    (r"космет|чистк|пілінг|пилинг|обличч|лица", "косметолог"),
+    (r"депіл|депил|епіл|эпил|шугар|воск", "депіляція"),
+]
+
+
+# ---------- стан ----------
+def load_state() -> dict:
+    try:
+        st = json.loads(STATE.read_text())
+    except (FileNotFoundError, ValueError):
+        st = {}
+    st.setdefault("offset", 0)
+    st.setdefault("users", {})   # id → {"mode": "vikno"|"paid"|"", "last_free": ts}
+    return st
+
+
+def save_state(st: dict) -> None:
+    STATE.parent.mkdir(exist_ok=True)
+    STATE.write_text(json.dumps(st, ensure_ascii=False, indent=1, sort_keys=True) + "\n")
+
+
+# ---------- Telegram ----------
+def tg(method: str, **params):
+    if DRY_RUN and method not in ("getUpdates", "getChatMemberCount", "getMe"):
+        print(f"[DRY] {method}: {json.dumps(params, ensure_ascii=False)[:500]}")
+        return {}
+    r = requests.post(API + method, json=params, timeout=40)
+    data = r.json()
+    if not data.get("ok"):
+        raise RuntimeError(f"{method}: {data.get('description')}")
+    return data["result"]
+
+
+def send(chat_id, text: str, **extra):
+    return tg("sendMessage", chat_id=chat_id, text=text, parse_mode="HTML",
+              disable_web_page_preview=True, **extra)
+
+
+def notify_admin(text: str) -> None:
+    if ADMIN_ID:
+        try:
+            send(ADMIN_ID, text)
+        except Exception as e:  # noqa: BLE001
+            print("Адміну не надіслано:", e)
+
+
+def member_count(chat_id: str) -> int:
+    return int(tg("getChatMemberCount", chat_id=chat_id))
+
+
+# ---------- розбір і текст поста ----------
+def parse_form(text: str) -> dict | None:
+    form: dict[str, str] = {}
+    for line in text.splitlines():
+        if ":" not in line:
+            continue
+        key, val = line.split(":", 1)
+        key = re.sub(r"[^\w/ ]", "", key).strip().lower()
+        field = FIELDS.get(key)
+        val = val.strip()
+        if field and val and field not in form:
+            form[field] = val[:200]
+    city = normalize_city(form.get("city", ""))
+    if not city or not all(form.get(k) for k in ("service", "when", "contact")):
+        return None
+    form["city"] = city
+    return form
+
+
+def normalize_city(raw: str) -> str:
+    s = raw.lower()
+    if re.search(r"праг|prah|prag", s):
+        return "Прага"
+    if re.search(r"брн|brn", s):
+        return "Брно"
+    return ""
+
+
+def tag(text: str) -> str:
+    """«Прага 2» → «#Прага2», «Брно-центр» → «#БрноЦентр»."""
+    parts = re.findall(r"\w+", text)
+    return "#" + "".join(p[:1].upper() + p[1:] for p in parts) if parts else ""
+
+
+def hashtags(form: dict) -> str:
+    tags = [tag(form["city"])]
+    district = form.get("district", "")
+    if district:
+        d = district if normalize_city(district) else f"{form['city']} {district}"
+        dt = tag(d)
+        if dt and dt not in tags:
+            tags.append(dt)
+    service = form["service"].lower()
+    for pattern, t in SERVICE_TAGS:
+        if re.search(pattern, service) and f"#{t}" not in tags:
+            tags.append(f"#{t}")
+    return " ".join(tags)
+
+
+def post_text(form: dict) -> str:
+    e = html.escape
+    place = form["city"] + (f", {form['district']}" if form.get("district") else "")
+    lines = ["🔥 <b>ВІЛЬНЕ ВІКОНЦЕ</b>",
+             f"🗓 Коли: {e(form['when'])}",
+             f"💅 Послуга: {e(form['service'])}"]
+    if form.get("price"):
+        lines.append(f"💰 Ціна: {e(form['price'])}")
+    lines += [f"📍 Район: {e(place)}",
+              f"📲 Запис: {e(form['contact'])}",
+              "",
+              hashtags(form),
+              "",
+              "📩 Своє віконце можна подати через бота заявок."]
+    return "\n".join(lines)
+
+
+def who(user: dict) -> str:
+    name = html.escape(" ".join(x for x in (user.get("first_name"), user.get("last_name")) if x) or "без імені")
+    uname = f" @{user['username']}" if user.get("username") else ""
+    return f'{name}{uname} (id <a href="tg://user?id={user["id"]}">{user["id"]}</a>)'
+
+
+def is_vip(user: dict) -> bool:
+    return str(user["id"]) in VIP_USERS or (user.get("username") or "").lower() in VIP_USERS
+
+
+# ---------- логіка ----------
+def menu(chat_id) -> None:
+    send(chat_id, WELCOME, reply_markup={"inline_keyboard": [
+        [{"text": BTN_VIKNO, "callback_data": "vikno"}],
+        [{"text": BTN_PAID, "callback_data": "paid"}],
+    ]})
+
+
+def handle_vikno(st: dict, user: dict, chat_id, text: str) -> None:
+    form = parse_form(text)
+    if not form:
+        send(chat_id, BAD_FORM)
+        send(chat_id, TEMPLATE)
+        return
+    u = st["users"].setdefault(str(user["id"]), {})
+    city = form["city"]
+    channel = CHANNELS["vikna"][city]
+    body = post_text(form)
+    if not channel:
+        notify_admin(f"⚠️ Не задано ID каналу «Віконця {city}». Заявка від {who(user)}:\n\n{body}")
+        send(chat_id, ERROR)
+        u["mode"] = ""
+        return
+    try:
+        count = member_count(channel)
+    except Exception as e:  # noqa: BLE001
+        notify_admin(f"⚠️ Не вдалося дізнатися кількість підписників «Віконця {city}»: {html.escape(str(e))}\n"
+                     f"Заявка від {who(user)}:\n\n{body}")
+        send(chat_id, ERROR)
+        u["mode"] = ""
+        return
+
+    vip = is_vip(user)
+    if count >= FREE_LIMIT and not vip:
+        send(chat_id, OVER_100)
+        notify_admin(f"💰 Заявка на платне віконце ({city}, у каналі {count} підписників) від {who(user)}:\n\n{body}")
+        u["mode"] = ""
+        return
+    now = time.time()
+    if not vip and now - u.get("last_free", 0) < FREE_EVERY:
+        nxt = time.strftime("%d.%m.%Y %H:%M", time.localtime(u["last_free"] + FREE_EVERY))
+        send(chat_id, TOO_SOON.format(date=nxt))
+        u["mode"] = ""
+        return
+    try:
+        tg("sendMessage", chat_id=channel, text=body, parse_mode="HTML", disable_web_page_preview=True)
+    except Exception as e:  # noqa: BLE001
+        notify_admin(f"⚠️ Не вдалося опублікувати у «Віконця {city}»: {html.escape(str(e))}\n"
+                     f"Заявка від {who(user)}:\n\n{body}")
+        send(chat_id, ERROR)
+        u["mode"] = ""
+        return
+    if not vip:
+        u["last_free"] = now
+    u["mode"] = ""
+    send(chat_id, POSTED.format(city=city))
+    kind = "VIP" if vip else f"безкоштовно, у каналі {count} підписників"
+    notify_admin(f"✅ Опубліковано у «Віконця {city}» ({kind}) від {who(user)}:\n\n{body}")
+
+
+def handle_paid(st: dict, user: dict, msg: dict) -> None:
+    chat_id = msg["chat"]["id"]
+    notify_admin(f"📢 Нова заявка на рекламу / захід / гурток від {who(user)} 👇")
+    if ADMIN_ID:
+        try:
+            tg("forwardMessage", chat_id=ADMIN_ID, from_chat_id=chat_id, message_id=msg["message_id"])
+        except Exception as e:  # noqa: BLE001
+            notify_admin(f"Не вдалося переслати повідомлення: {html.escape(str(e))}\n"
+                         f"Текст: {html.escape(msg.get('text') or msg.get('caption') or '(без тексту)')}")
+    st["users"].setdefault(str(user["id"]), {})["mode"] = ""
+    send(chat_id, PAID_SENT)
+
+
+def handle_update(st: dict, upd: dict) -> None:
+    if cq := upd.get("callback_query"):
+        user = cq["from"]
+        chat_id = cq["message"]["chat"]["id"]
+        try:
+            tg("answerCallbackQuery", callback_query_id=cq["id"])
+        except Exception:  # noqa: BLE001
+            pass
+        u = st["users"].setdefault(str(user["id"]), {})
+        if cq.get("data") == "vikno":
+            u["mode"] = "vikno"
+            send(chat_id, TEMPLATE)
+        elif cq.get("data") == "paid":
+            u["mode"] = "paid"
+            send(chat_id, PAID_INFO)
+        return
+
+    msg = upd.get("message")
+    if not msg or msg.get("chat", {}).get("type") != "private" or "from" not in msg:
+        return
+    user, chat_id = msg["from"], msg["chat"]["id"]
+    text = (msg.get("text") or "").strip()
+    u = st["users"].setdefault(str(user["id"]), {})
+    cmd = text.split()[0].split("@")[0].lower() if text.startswith("/") else ""
+    if cmd == "/start":
+        u["mode"] = ""
+        menu(chat_id)
+    elif cmd == "/cancel":
+        u["mode"] = ""
+        send(chat_id, CANCELLED)
+    elif u.get("mode") == "vikno":
+        handle_vikno(st, user, chat_id, text or msg.get("caption", ""))
+    elif u.get("mode") == "paid":
+        handle_paid(st, user, msg)
+    elif text and parse_form(text):  # прислали заповнений шаблон без кнопки
+        handle_vikno(st, user, chat_id, text)
+    else:
+        send(chat_id, UNKNOWN)
+
+
+def main() -> int:
+    if not TOKEN:
+        print("BOT_TOKEN не задано (Settings → Secrets → Actions) — бот чекає на токен")
+        return 0  # не «червоний» запуск кожні 5 хв, поки токен не додано
+    if not ADMIN_ID:
+        print("Увага: ADMIN_ID не задано — копії й заявки адміну не надсилатимуться")
+    st = load_state()
+    deadline = time.time() + RUN_SECONDS
+    handled = 0
+    while True:
+        left = deadline - time.time()
+        if left < 3:
+            break
+        try:
+            updates = tg("getUpdates", offset=st["offset"], timeout=int(min(25, left - 2)),
+                         allowed_updates=["message", "callback_query"])
+        except Exception as e:  # noqa: BLE001
+            print("getUpdates:", e)
+            time.sleep(5)
+            continue
+        for upd in updates:
+            st["offset"] = upd["update_id"] + 1
+            try:
+                handle_update(st, upd)
+            except Exception as e:  # noqa: BLE001 — одна погана заявка не має зупиняти бота
+                print("Помилка обробки:", e)
+            handled += 1
+        if updates:
+            save_state(st)
+        if DRY_RUN:
+            break
+    save_state(st)
+    print(f"Оброблено оновлень: {handled}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

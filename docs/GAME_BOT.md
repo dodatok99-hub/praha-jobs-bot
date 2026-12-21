@@ -3,7 +3,7 @@
 Код: `games/` · розклад: `.github/workflows/games.yml` (щогодини о :37 UTC, цілодобово) · стан: `state/games_seen.json`
 
 ## Канал
-**@freegameshunter** — міжнародна аудиторія. Публікує той самий бот @robota_fushka_praga_bot.
+**@freegameshunter** — міжнародна аудиторія. Публікує бот @robota_fushka_praga_bot (секрет TELEGRAM_BOT_TOKEN; старий «робота бот», що ділив цей токен, видалено 2026-12-21).
 Аватар: `assets/freegameshunter_avatar.png` (неоновий геймпад + FREE; власник ставить сам).
 Опис каналу (власник вставив сам) містить контакт для реклами: **@post_advertisement_admin**.
 
