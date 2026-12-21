@@ -333,6 +333,12 @@ def main() -> int:
         return 0  # не «червоний» запуск кожні 5 хв, поки токен не додано
     if not ADMIN_ID:
         print("Увага: ADMIN_ID не задано — копії й заявки адміну не надсилатимуться")
+    for kind, cities in CHANNELS.items():  # самоперевірка: чи бачить бот канали (лише в журнал)
+        for city, cid in cities.items():
+            try:
+                print(f"Канал {kind}/{city}: {member_count(cid) if cid else 'ID не задано'} підписників")
+            except Exception as e:  # noqa: BLE001
+                print(f"Канал {kind}/{city}: помилка — {e}")
     st = load_state()
     deadline = time.time() + RUN_SECONDS
     handled = 0
