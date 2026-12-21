@@ -20,3 +20,12 @@ create table if not exists public.vikna_masters (
 alter table public.vikna_users enable row level security;
 alter table public.vikna_masters enable row level security;
 revoke all on public.vikna_users, public.vikna_masters from anon, authenticated;
+create table if not exists public.vikna_strikes (
+  chat_id bigint not null,
+  user_id bigint not null,
+  count int not null default 0,
+  updated bigint not null default 0,
+  primary key (chat_id, user_id)
+);
+alter table public.vikna_strikes enable row level security;
+revoke all on public.vikna_strikes from anon, authenticated;

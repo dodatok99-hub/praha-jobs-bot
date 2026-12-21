@@ -13,6 +13,18 @@ const CHANNELS: Record<string, Record<string, string>> = {
   vikna: { "Прага": "-1006020081980", "Брно": "-1005904249421" },
   dity: { "Прага": "-1005606790620", "Брно": "-1005984583575" },
 };
+// Чати батьків (групи обговорень каналів «Дитячий клуб») — модерує бот
+const GROUPS: Record<string, string> = { "-1005963927692": "Прага", "-1005620452085": "Брно" };
+const OUR_USERNAMES = new Set(["vikna_podii_cz_bot", "post_advertisement_admin", "dity_club_praha", "dity_club_brno",
+  "vikontsya_praha", "vikontsya_brno", "dity_club_praha_chat", "dity_club_brno_chat"]);
+const OUR_CHAT_IDS = new Set([...Object.keys(GROUPS), ...Object.values(CHANNELS).flatMap((c) => Object.values(c))]);
+const STRIKES_FOR_MUTE = 3;
+const STRIKE_WINDOW = 7 * 24 * 3600 * 1000;
+const MUTE_FOR = 24 * 3600; // секунд
+const SPAM_RE = /заробіт|заработ|дох[іо]д від|пасивн\S* дох|крипт|bitcoin|біткоїн|usdt|казино|casino|ставк[иі] на спорт|букмек|інвест|инвест|форекс|forex|трейдинг|арбітраж|арбитраж|кредит без|позик|займ|пиш(іть|ите) (мені |мне )?в (лс|особист|личк)|в (лс|личку)|onlyfans|18\+|інтим|интим|знайомств|знакомств|наркот|закладк|вейп|vape|робота з дому|работа на дому|вакансі[яї] .*(дистанц|віддален)|lucky ?jet|aviator/i;
+const LINK_RE = /(https?:\/\/|www\.|t\.me\/|telegram\.me\/|telegram\.dog\/|wa\.me\/|bit\.ly\/|joinchat)/i;
+const INVITE_RE = /(t\.me\/|telegram\.me\/|telegram\.dog\/|joinchat)/i;
+const CLUB_AD_RE = /(запрошу[єю]мо|запрошуємо|набір|набираємо|записуйтесь|записатися|запис на|пробне заняття|перше заняття|абонемент|наш[аі]? (гурток|студі|школ|секці|центр|садоч)|відкрива[єю]мо|акці[яї]|знижк)/i;
 // VIP: ID або @username через кому (секрет VIP_USERS, необов'язково)
 const VIP = new Set((Deno.env.get("VIP_USERS") ?? "").split(/[,\s]+/).map((x) => x.replace(/^@/, "").toLowerCase()).filter(Boolean));
 
@@ -133,6 +145,17 @@ const getMasters = (city: string): Promise<M[]> => db(`vikna_masters?city=eq.${e
 const getMaster = async (id: number): Promise<M | null> => (await db(`vikna_masters?user_id=eq.${id}&select=*`))?.[0] ?? null;
 const saveMaster = (m: M) => db("vikna_masters", { method: "POST", body: JSON.stringify(m) });
 const deleteMaster = (id: number) => db(`vikna_masters?user_id=eq.${id}`, { method: "DELETE" });
+type S = { chat_id: number; user_id: number; count: number; updated: number };
+async function addStrike(chat: number, user: number): Promise<number> {
+  const rows: S[] = await db(`vikna_strikes?chat_id=eq.${chat}&user_id=eq.${user}&select=*`);
+  const now = Date.now();
+  const prev = rows?.[0];
+  const count = prev && now - prev.updated < STRIKE_WINDOW ? prev.count + 1 : 1;
+  await db("vikna_strikes", { method: "POST", body: JSON.stringify({ chat_id: chat, user_id: user, count, updated: now }) });
+  return count;
+}
+const resetStrikes = (chat: number, user: number) =>
+  db("vikna_strikes", { method: "POST", body: JSON.stringify({ chat_id: chat, user_id: user, count: 0, updated: Date.now() }) });
 
 // ---------- розбір ----------
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -303,6 +326,82 @@ async function handleMaster(u: U, user: any, chat: number, text: string) {
 }
 
 // deno-lint-ignore no-explicit-any
+function violation(msg: any, members: number): { reason: string; club?: boolean } | null {
+  const text = `${msg.text ?? ""}\n${msg.caption ?? ""}`;
+  const ents = [...(msg.entities ?? []), ...(msg.caption_entities ?? [])];
+  const origin = msg.forward_origin;
+  if (origin && (origin.type === "channel" || origin.type === "chat")) {
+    const id = String(origin.chat?.id ?? origin.sender_chat?.id ?? "");
+    if (!OUR_CHAT_IDS.has(id)) return { reason: "пересилання з чужих каналів і груп" };
+  }
+  if (SPAM_RE.test(text)) return { reason: "спам / реклама заробітку, крипти, казино тощо" };
+  const foreignMention = ents.some((e) => e.type === "mention" &&
+    !OUR_USERNAMES.has(text.slice(e.offset + 1, e.offset + e.length).toLowerCase()));
+  const club = CLUB_AD_RE.test(text);
+  if (club && members >= FREE_LIMIT) return { reason: "реклама гуртків і послуг — лише платно через бота", club: true };
+  if (INVITE_RE.test(text) && !/t\.me\/(vikna_podii_cz_bot|dity_club_|vikontsya_)/i.test(text)) return { reason: "посилання на чужі канали й чати" };
+  const hasLink = LINK_RE.test(text) || ents.some((e) => e.type === "url" || e.type === "text_link");
+  if (hasLink && !(club && members < FREE_LIMIT)) return { reason: "посилання (поки в чаті менше 100 учасників, посилання можна лише в оголошеннях гуртків)" };
+  if (foreignMention && !(club && members < FREE_LIMIT)) return { reason: "згадки чужих каналів/акаунтів" };
+  return null;
+}
+
+// deno-lint-ignore no-explicit-any
+async function moderate(msg: any) {
+  const chat = msg.chat.id, city = GROUPS[String(chat)];
+  if (msg.new_chat_members || msg.left_chat_member) {   // «Х приєднався / вийшов»
+    try { await tg("deleteMessage", { chat_id: chat, message_id: msg.message_id }); } catch { /* ignore */ }
+    return;
+  }
+  if (msg.is_automatic_forward) return;                     // пост каналу, що прийшов в обговорення
+  if (msg.sender_chat && OUR_CHAT_IDS.has(String(msg.sender_chat.id))) return;   // від імені каналу / анонімний адмін
+  const user = msg.from;
+  if (!user || user.is_bot) return;
+  const text = (msg.text ?? "").trim();
+  if (text.startsWith("/")) {
+    const cmd = text.split(/\s/)[0].split("@")[0].toLowerCase();
+    if (cmd === "/rules" && String(user.id) === ADMIN_ID) {
+      try { await tg("deleteMessage", { chat_id: chat, message_id: msg.message_id }); } catch { /* ignore */ }
+      const m = await send(chat, RULES(city), { reply_markup: KB_DITY, disable_notification: true });
+      try { await tg("pinChatMessage", { chat_id: chat, message_id: m.message_id, disable_notification: true }); } catch (e) { console.log("pin:", e); }
+    }
+    return;
+  }
+  let members = 0;
+  try { members = Number(await tg("getChatMemberCount", { chat_id: chat })); } catch { /* ignore */ }
+  const v = violation(msg, members);
+  if (!v) return;
+  try {
+    const st = (await tg("getChatMember", { chat_id: chat, user_id: user.id })).status;
+    if (st === "creator" || st === "administrator") return;
+  } catch { /* ignore */ }
+  try { await tg("deleteMessage", { chat_id: chat, message_id: msg.message_id }); } catch (e) { console.log("delete:", e); return; }
+  const n = await addStrike(chat, user.id);
+  const name = user.username ? "@" + user.username : esc(user.first_name ?? "учасник");
+  if (n >= STRIKES_FOR_MUTE) {
+    try {
+      await tg("restrictChatMember", { chat_id: chat, user_id: user.id, until_date: Math.floor(Date.now() / 1000) + MUTE_FOR,
+        permissions: { can_send_messages: false } });
+      await send(chat, `🔇 ${name} не може писати в чаті 1 добу: ${STRIKES_FOR_MUTE} порушення правил.`, { disable_notification: true });
+      await notifyAdmin(`🔇 Чат батьків ${city}: ${who(user)} — мовчання на добу (${STRIKES_FOR_MUTE} порушення). Останнє: ${v.reason}`);
+    } catch (e) { console.log("restrict:", e); }
+    await resetStrikes(chat, user.id);
+    return;
+  }
+  const extra = v.club ? "\n📢 Розмістити гурток чи подію можна через кнопку нижче." : "";
+  await send(chat, `🧹 ${name}, повідомлення видалено: ${v.reason}. Порушення ${n}/${STRIKES_FOR_MUTE} — після ${STRIKES_FOR_MUTE}-го буде доба мовчання.${extra}`,
+    { disable_notification: true, ...(v.club ? { reply_markup: KB_DITY } : {}) });
+}
+
+const RULES = (city: string) => `📌 <b>Правила чату батьків ${city}</b>\n\n` +
+  "✅ Питайте й радьте: гуртки, садочки, лікарі, куди піти з дітьми.\n" +
+  "🚫 Без спаму, посилань на чужі канали, пересилань з інших чатів, «заробітку», крипти, казино.\n" +
+  `🎨 Гуртки й послуги: поки в чаті менше ${FREE_LIMIT} учасників — розповідайте про себе безкоштовно. ` +
+  "Далі — лише через бота (кнопка нижче).\n" +
+  `🤖 Бот-модератор видаляє порушення; після ${STRIKES_FOR_MUTE} порушень — доба мовчання.\n\n` +
+  `📅 Афіша: @dity_club_${city === "Прага" ? "praha" : "brno"}`;
+
+// deno-lint-ignore no-explicit-any
 async function handleUpdate(upd: any) {
   const cq = upd.callback_query;
   if (cq) {
@@ -323,6 +422,7 @@ async function handleUpdate(upd: any) {
     return;
   }
   const msg = upd.message;
+  if (msg && GROUPS[String(msg.chat?.id)]) { await moderate(msg); return; }
   if (!msg || msg.chat?.type !== "private" || !msg.from) return;
   const user = msg.from, chat = msg.chat.id;
   const text = (msg.text ?? "").trim();
