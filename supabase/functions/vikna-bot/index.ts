@@ -21,6 +21,19 @@ const FREE_LIMIT = 100;
 const FREE_EVERY = 5 * 24 * 3600 * 1000;
 const SEARCH_EVERY = 24 * 3600 * 1000;
 const MAX_MASTERS_SHOWN = 10;
+const BOT_LINK = "https://t.me/vikna_podii_cz_bot?start=";
+// кнопки під постами в каналах (відкривають бота одразу з потрібним шаблоном)
+const KB_VIKNA = { inline_keyboard: [[{ text: "🔥 Подати віконце", url: BOT_LINK + "vikno" }],
+  [{ text: "🔎 Шукаю майстра", url: BOT_LINK + "search" }, { text: "💅 Я майстер", url: BOT_LINK + "master" }]] };
+const KB_SEARCH = { inline_keyboard: [[{ text: "💅 Я майстер — отримувати такі запити", url: BOT_LINK + "master" }],
+  [{ text: "🔎 Теж шукаю майстра", url: BOT_LINK + "search" }]] };
+const KB_DITY = { inline_keyboard: [[{ text: "📢 Розмістити захід / гурток", url: BOT_LINK + "paid" }]] };
+const MENU_VIKNA = (city: string) => "📩 <b>Як подати оголошення</b>\n\n" +
+  "🔥 <b>Майстрам:</b> звільнилося місце? Подайте віконце — воно з'явиться тут за хвилину.\n\n" +
+  "🔎 <b>Клієнтам:</b> не знайшли потрібне? Напишіть, кого шукаєте, і майстри вашого району самі вам напишуть.\n\n" +
+  `💅 <b>Майстрам:</b> зареєструйтесь у базі, щоб отримувати запити клієнтів свого району (${city}).\n\n` +
+  "👇 Оберіть кнопку:";
+const MENU_DITY = "📩 <b>Хочете розповісти про свій гурток, садочок чи подію?</b>\n\nНатисніть кнопку нижче — бот прийме заявку.";
 
 // ---------- тексти ----------
 const WELCOME = "👋 Вітаємо! Через цього бота ви можете подати оголошення про «віконце» на послуги краси, " +
@@ -184,14 +197,14 @@ function postText(f: Record<string, string>) {
   const lines = ["🔥 <b>ВІЛЬНЕ ВІКОНЦЕ</b>", `🗓 Коли: ${esc(f.when)}`, `💅 Послуга: ${esc(f.service)}`];
   if (f.price) lines.push(`💰 Ціна: ${esc(f.price)}`);
   lines.push(`📍 Район: ${esc(place)}`, `📲 Запис: ${esc(f.contact)}`, "", hashtags(f), "",
-    "📩 Своє віконце можна подати через @vikna_podii_cz_bot");
+    "📩 Своє віконце — кнопка нижче 👇");
   return lines.join("\n");
 }
 function searchText(f: Record<string, string>) {
   const place = f.city + (f.district ? `, ${f.district}` : "");
   return ["🔎 <b>ШУКАЮ МАЙСТРА</b>", `💅 Послуга: ${esc(f.service)}`, `🗓 Коли: ${esc(f.when)}`,
     `📍 Район: ${esc(place)}`, `📲 Контакт: ${esc(f.contact)}`, "", hashtags(f) + " #шукаюмайстра", "",
-    "💅 Майстри, пишіть напряму! Щоб отримувати такі запити в особисті — зареєструйтесь у @vikna_podii_cz_bot"].join("\n");
+    "💅 Майстри, пишіть напряму! Щоб отримувати такі запити в особисті — кнопка нижче 👇"].join("\n");
 }
 // deno-lint-ignore no-explicit-any
 function who(u: any) {
@@ -231,7 +244,7 @@ async function handleVikno(u: U, user: any, chat: number, text: string) {
       `Потрібно частіше? Напишіть ${CONTACT}`);
     return;
   }
-  try { await tg("sendMessage", { chat_id: channel, text: body, parse_mode: "HTML", disable_web_page_preview: true }); } catch (e) {
+  try { await tg("sendMessage", { chat_id: channel, text: body, parse_mode: "HTML", disable_web_page_preview: true, reply_markup: KB_VIKNA }); } catch (e) {
     await notifyAdmin(`⚠️ Не вдалося опублікувати у «Віконця ${city}»: ${esc(String(e))}\nЗаявка від ${who(user)}:\n\n${body}`);
     await send(chat, ERROR); return;
   }
@@ -268,7 +281,7 @@ async function handleSearch(u: U, user: any, chat: number, text: string) {
     try { await send(m.user_id, "🔔 <b>Новий запит клієнта у вашому районі</b>\n\n" + body); sent++; } catch (e) { console.log("master:", e); }
   }
   let posted = false;
-  try { await tg("sendMessage", { chat_id: CHANNELS.vikna[f.city], text: body, parse_mode: "HTML", disable_web_page_preview: true }); posted = true; }
+  try { await tg("sendMessage", { chat_id: CHANNELS.vikna[f.city], text: body, parse_mode: "HTML", disable_web_page_preview: true, reply_markup: KB_SEARCH }); posted = true; }
   catch (e) { await notifyAdmin(`⚠️ Не вдалося опублікувати запит у «Віконця ${f.city}»: ${esc(String(e))}`); }
   u.last_search = now;
   if (posted) await send(chat, `📣 Ваш запит опубліковано в каналі «Віконця ${f.city}»${sent ? `, майстрам надіслано: ${sent}` : ""}. Майстри напишуть вам на вказаний контакт.`);
@@ -315,7 +328,25 @@ async function handleUpdate(upd: any) {
   const text = (msg.text ?? "").trim();
   const u = await getUser(user.id);
   const cmd = text.startsWith("/") ? text.split(/\s/)[0].split("@")[0].toLowerCase() : "";
-  if (cmd === "/start") { u.mode = ""; await menu(chat); }
+  const arg = cmd === "/start" ? (text.split(/\s+/)[1] ?? "") : "";
+  if (cmd === "/start" && arg === "vikno") { u.mode = "vikno"; await send(chat, TEMPLATE); }
+  else if (cmd === "/start" && arg === "search") { u.mode = "search"; await send(chat, SEARCH_TEMPLATE); }
+  else if (cmd === "/start" && arg === "master") { u.mode = "master"; await send(chat, MASTER_TEMPLATE); }
+  else if (cmd === "/start" && arg === "paid") { u.mode = "paid"; await send(chat, PAID_INFO); }
+  else if (cmd === "/start") { u.mode = ""; await menu(chat); }
+  else if (cmd === "/post_menu" && String(user.id) === ADMIN_ID) {
+    // лише власник: опублікувати пости з кнопками в 4 канали (закріплює власник вручну)
+    const done: string[] = [];
+    for (const city of ["Прага", "Брно"]) {
+      for (const [kind, text, kb] of [["vikna", MENU_VIKNA(city), KB_VIKNA], ["dity", MENU_DITY, KB_DITY]] as const) {
+        try {
+          const m = await tg("sendMessage", { chat_id: CHANNELS[kind][city], text, parse_mode: "HTML", reply_markup: kb });
+          done.push(`✅ ${kind}/${city}: пост ${m.message_id}`);
+        } catch (e) { done.push(`⚠️ ${kind}/${city}: ${esc(String(e))}`); }
+      }
+    }
+    await send(chat, done.join("\n") + "\n\nЗакріпіть ці пости в каналах (бот не має права закріплювати).");
+  }
   else if (cmd === "/cancel") { u.mode = ""; await send(chat, CANCELLED); }
   else if (cmd === "/delete_master") { u.mode = ""; await deleteMaster(user.id); await send(chat, "Вас видалено з бази майстрів."); }
   else if (u.mode === "vikno") await handleVikno(u, user, chat, text || msg.caption || "");
