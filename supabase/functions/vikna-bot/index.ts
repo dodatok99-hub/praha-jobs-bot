@@ -434,6 +434,18 @@ async function handleUpdate(upd: any) {
   else if (cmd === "/start" && arg === "master") { u.mode = "master"; await send(chat, MASTER_TEMPLATE); }
   else if (cmd === "/start" && arg === "paid") { u.mode = "paid"; await send(chat, PAID_INFO); }
   else if (cmd === "/start") { u.mode = ""; await menu(chat); }
+  else if (cmd === "/post_rules" && String(user.id) === ADMIN_ID) {
+    // лише власник: опублікувати й закріпити правила в чатах батьків
+    const done: string[] = [];
+    for (const [gid, city] of Object.entries(GROUPS)) {
+      try {
+        const m = await send(gid, RULES(city), { reply_markup: KB_DITY, disable_notification: true });
+        await tg("pinChatMessage", { chat_id: gid, message_id: m.message_id, disable_notification: true });
+        done.push(`✅ Чат батьків ${city}: правила опубліковано й закріплено`);
+      } catch (e) { done.push(`⚠️ Чат батьків ${city}: ${esc(String(e))}`); }
+    }
+    await send(chat, done.join("\n"));
+  }
   else if (cmd === "/post_menu" && String(user.id) === ADMIN_ID) {
     // лише власник: опублікувати пости з кнопками в 4 канали (закріплює власник вручну)
     const done: string[] = [];
