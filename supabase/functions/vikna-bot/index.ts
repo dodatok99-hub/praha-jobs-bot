@@ -68,8 +68,8 @@ const MASTER_TEMPLATE = "💅 Реєстрація майстра — безко
   "Контакт: @ваш_нік, Instagram або телефон</code>\n\n" +
   "Райони — через кому, або «вся Прага» / «все Брно». Клієнти вашого району бачитимуть вас у списку, " +
   "а їхні запити приходитимуть вам сюди в особисті. Скасувати: /cancel";
-const PAID_INFO = "📢 Розміщення реклами, заходу, гуртка чи садочка в наших каналах «Віконця» та «Дитячий клуб» " +
-  "(Прага і Брно) — платне.\n\nНапишіть одним повідомленням, що хочете розмістити: що це, місто, дати, контакт " +
+const PAID_INFO = "💼 Реклама послуг, платних гуртків, садочків і заходів у каналах «Віконця» та «Дитячий клуб» " +
+  "(Прага і Брно) — через адміністратора.\n\nНапишіть одним повідомленням, що хочете розмістити: що це, місто, дати, контакт " +
   "(можна з фото). Адміністратор отримає заявку і напише вам з умовами та ціною.\n\n" +
   `Або пишіть одразу: ${CONTACT}\n\nСкасувати: /cancel`;
 const PAID_SENT = `✅ Дякуємо! Заявку передано адміністратору, він скоро з вами зв'яжеться. Контакт: ${CONTACT}`;
@@ -82,6 +82,19 @@ const SEARCH_BAD = "🤔 Не вдалося прочитати запит. По
 const MASTER_BAD = "🤔 Не вдалося прочитати реєстрацію. Потрібні поля «Ім'я/назва», «Місто» (Прага або Брно), «Райони», " +
   "«Послуги» і «Контакт». Скопіюйте шаблон ще раз 👇";
 const NO_MASTERS = "Поки що в базі немає майстрів вашого району з цією послугою — але запит побачать усі майстри каналу.";
+const CHOOSE_KIND = "📢 Що хочете розмістити?\n\n" +
+  "🆓 <b>Безкоштовний гурток чи навчання для дітей</b> — бот одразу опублікує його в каналі «Дитячий клуб».\n" +
+  "💼 <b>Реклама послуг, платний гурток чи захід</b> — заявка піде адміністратору.";
+const KB_CHOOSE = { inline_keyboard: [
+  [{ text: "🆓 Безкоштовно — Прага", callback_data: "club:Прага" }, { text: "🆓 Безкоштовно — Брно", callback_data: "club:Брно" }],
+  [{ text: "💼 Платна реклама / послуга", callback_data: "ad" }]] };
+const CLUB_TEMPLATE = (city: string) => `🆓 Безкоштовний гурток чи навчання — одразу з'явиться в каналі «Дитячий клуб ${city}».\n\n` +
+  "Надішліть одним повідомленням (можна з фото), наприклад:\n\n" +
+  "<code>Назва: Українська школа вихідного дня\nДля кого: діти 6–10 років\nКоли й де: щосуботи о 10:00, Praha 3\n" +
+  "Опис: читання, письмо, ігри українською\nКонтакт: @ваш_нік або телефон</code>\n\n" +
+  `⚠️ Лише <b>безкоштовні</b> заняття. Платні гуртки й реклама — через ${CONTACT}, інакше пост буде видалено.\n` +
+  "Скасувати: /cancel";
+const CLUB_BAD = "🤔 Замало інформації. Напишіть, що це, для кого, коли й де і контакт — як у прикладі 👇";
 const CANCELLED = "Скасовано. Щоб почати знову — /start";
 const UNKNOWN = "Натисніть /start, щоб подати віконце, знайти майстра або подати заявку на рекламу.";
 const ERROR = `😔 Не вдалося опублікувати зараз. Заявку передано адміну, він з вами зв'яжеться (${CONTACT}).`;
@@ -276,6 +289,38 @@ async function handleVikno(u: U, user: any, chat: number, text: string) {
   await notifyAdmin(`✅ Опубліковано у «Віконця ${city}» (${vip ? "VIP" : `безкоштовно, у каналі ${count} підписників`}) від ${who(user)}:\n\n${body}`);
 }
 
+// Безкоштовний гурток / навчання: публікується одразу в каналі «Дитячий клуб», копія — власнику.
+// deno-lint-ignore no-explicit-any
+async function handleClub(u: U, user: any, chat: number, msg: any, city: string) {
+  const raw = (msg.text ?? msg.caption ?? "").trim();
+  if (raw.length < 40) { await send(chat, CLUB_BAD); await send(chat, CLUB_TEMPLATE(city)); return; }
+  if (SPAM_RE.test(raw)) { u.mode = ""; await send(chat, `🚫 Таке оголошення не можна опублікувати. Питання — ${CONTACT}`); return; }
+  const vip = isVip(user), now = Date.now();
+  if (!vip && now - (u.last_free || 0) < FREE_EVERY) {
+    u.mode = "";
+    await send(chat, `⏳ Безкоштовно можна публікувати раз на 5 днів. Наступне — після ${fmt(u.last_free + FREE_EVERY)}.\n` +
+      `Потрібно частіше? Напишіть ${CONTACT}`);
+    return;
+  }
+  u.mode = "";
+  const channel = CHANNELS.dity[city];
+  const head = `🆓 <b>Безкоштовно</b> · ${city}\n\n`;
+  const photo = msg.photo?.length ? msg.photo[msg.photo.length - 1].file_id : null;
+  let posted;
+  try {
+    posted = photo
+      ? await tg("sendPhoto", { chat_id: channel, photo, caption: head + esc(raw.slice(0, 950)), parse_mode: "HTML", reply_markup: KB_DITY })
+      : await tg("sendMessage", { chat_id: channel, text: head + esc(raw), parse_mode: "HTML", disable_web_page_preview: true, reply_markup: KB_DITY });
+  } catch (e) {
+    await notifyAdmin(`⚠️ Не вдалося опублікувати гурток у «Дитячий клуб ${city}»: ${esc(String(e))}\nВід ${who(user)}:\n\n${esc(raw)}`);
+    await send(chat, ERROR); return;
+  }
+  if (!vip) u.last_free = now;
+  await send(chat, `✅ Опубліковано в каналі «Дитячий клуб ${city}». Дякуємо!`);
+  await notifyAdmin(`🆓 Безкоштовний гурток опубліковано в «Дитячий клуб ${city}» (пост ${posted.message_id}) від ${who(user)}:\n\n${esc(raw)}\n\n` +
+    "Якщо це насправді платна реклама — видаліть пост у каналі.");
+}
+
 // deno-lint-ignore no-explicit-any
 async function handleSearch(u: U, user: any, chat: number, text: string) {
   const f = parseForm(text);
@@ -338,11 +383,11 @@ function violation(msg: any, members: number): { reason: string; club?: boolean 
   const foreignMention = ents.some((e) => e.type === "mention" &&
     !OUR_USERNAMES.has(text.slice(e.offset + 1, e.offset + e.length).toLowerCase()));
   const club = CLUB_AD_RE.test(text);
-  if (club && members >= FREE_LIMIT) return { reason: "реклама гуртків і послуг — лише платно через бота", club: true };
+  if (club) return { reason: `реклама в чаті заборонена (безкоштовні гуртки — через бота, платна реклама — через ${CONTACT})`, club: true };
   if (INVITE_RE.test(text) && !/t\.me\/(vikna_podii_cz_bot|dity_club_|vikontsya_)/i.test(text)) return { reason: "посилання на чужі канали й чати" };
   const hasLink = LINK_RE.test(text) || ents.some((e) => e.type === "url" || e.type === "text_link");
-  if (hasLink && !(club && members < FREE_LIMIT)) return { reason: "посилання (поки в чаті менше 100 учасників, посилання можна лише в оголошеннях гуртків)" };
-  if (foreignMention && !(club && members < FREE_LIMIT)) return { reason: "згадки чужих каналів/акаунтів" };
+  if (hasLink) return { reason: "посилання в чаті заборонені" };
+  if (foreignMention) return { reason: "згадки чужих каналів/акаунтів" };
   return null;
 }
 
@@ -387,7 +432,7 @@ async function moderate(msg: any) {
     await resetStrikes(chat, user.id);
     return;
   }
-  const extra = v.club ? "\n📢 Розмістити гурток чи подію можна через кнопку нижче." : "";
+  const extra = v.club ? "\n📢 Безкоштовний гурток — через кнопку нижче." : "";
   await send(chat, `🧹 ${name}, повідомлення видалено: ${v.reason}. Порушення ${n}/${STRIKES_FOR_MUTE} — після ${STRIKES_FOR_MUTE}-го буде доба мовчання.${extra}`,
     { disable_notification: true, ...(v.club ? { reply_markup: KB_DITY } : {}) });
 }
@@ -408,7 +453,8 @@ async function postRules(gid: string | number, city: string) {
 const RULES = (city: string) => `📌 <b>Правила чату батьків ${city}</b>\n\n` +
   "✅ Питайте й радьте: гуртки, садочки, лікарі, куди піти з дітьми.\n" +
   "🚫 Без спаму, посилань на чужі канали, пересилань з інших чатів, «заробітку», крипти, казино.\n" +
-  "🎨 Гуртки й послуги — лише через бота (кнопка нижче).\n" +
+  "🎨 Безкоштовні гуртки й навчання — публікуйте через бота (кнопка нижче).\n" +
+  `💼 Реклама послуг і платних гуртків — через адміна ${CONTACT}.\n` +
   `🤖 Бот-модератор видаляє порушення; після ${STRIKES_FOR_MUTE} порушень — доба мовчання.\n\n` +
   `📅 Афіша: @dity_club_${city === "Прага" ? "praha" : "brno"}`;
 
@@ -420,7 +466,9 @@ async function handleUpdate(upd: any) {
     try { await tg("answerCallbackQuery", { callback_query_id: cq.id }); } catch { /* ignore */ }
     const u = await getUser(user.id);
     if (cq.data === "vikno") { u.mode = "vikno"; await send(chat, TEMPLATE); }
-    else if (cq.data === "paid") { u.mode = "paid"; await send(chat, PAID_INFO); }
+    else if (cq.data === "paid") { u.mode = ""; await send(chat, CHOOSE_KIND, { reply_markup: KB_CHOOSE }); }
+    else if (cq.data === "ad") { u.mode = "paid"; await send(chat, PAID_INFO); }
+    else if (cq.data === "club:Прага" || cq.data === "club:Брно") { u.mode = cq.data; await send(chat, CLUB_TEMPLATE(cq.data.slice(5))); }
     else if (cq.data === "search") { u.mode = "search"; await send(chat, SEARCH_TEMPLATE); }
     else if (cq.data === "master") {
       u.mode = "master";
@@ -443,7 +491,7 @@ async function handleUpdate(upd: any) {
   if (cmd === "/start" && arg === "vikno") { u.mode = "vikno"; await send(chat, TEMPLATE); }
   else if (cmd === "/start" && arg === "search") { u.mode = "search"; await send(chat, SEARCH_TEMPLATE); }
   else if (cmd === "/start" && arg === "master") { u.mode = "master"; await send(chat, MASTER_TEMPLATE); }
-  else if (cmd === "/start" && arg === "paid") { u.mode = "paid"; await send(chat, PAID_INFO); }
+  else if (cmd === "/start" && arg === "paid") { u.mode = ""; await send(chat, CHOOSE_KIND, { reply_markup: KB_CHOOSE }); }
   else if (cmd === "/start") { u.mode = ""; await menu(chat); }
   else if (cmd === "/post_rules" && String(user.id) === ADMIN_ID) {
     // лише власник: опублікувати й закріпити правила в чатах батьків
@@ -474,6 +522,7 @@ async function handleUpdate(upd: any) {
   else if (u.mode === "vikno") await handleVikno(u, user, chat, text || msg.caption || "");
   else if (u.mode === "search") await handleSearch(u, user, chat, text);
   else if (u.mode === "master") await handleMaster(u, user, chat, text);
+  else if ((u.mode ?? "").startsWith("club:")) await handleClub(u, user, chat, msg, u.mode.slice(5));
   else if (u.mode === "paid") {
     await notifyAdmin(`📢 Нова заявка на рекламу / захід / гурток від ${who(user)} 👇`);
     try { await tg("forwardMessage", { chat_id: ADMIN_ID, from_chat_id: chat, message_id: msg.message_id }); } catch (e) {
