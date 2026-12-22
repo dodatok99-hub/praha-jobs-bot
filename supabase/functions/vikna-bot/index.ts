@@ -362,8 +362,7 @@ async function moderate(msg: any) {
     const cmd = text.split(/\s/)[0].split("@")[0].toLowerCase();
     if (cmd === "/rules" && String(user.id) === ADMIN_ID) {
       try { await tg("deleteMessage", { chat_id: chat, message_id: msg.message_id }); } catch { /* ignore */ }
-      const m = await send(chat, RULES(city), { reply_markup: KB_DITY, disable_notification: true });
-      try { await tg("pinChatMessage", { chat_id: chat, message_id: m.message_id, disable_notification: true }); } catch (e) { console.log("pin:", e); }
+      try { await postRules(chat, city); } catch (e) { console.log("rules:", e); }
     }
     return;
   }
@@ -393,11 +392,23 @@ async function moderate(msg: any) {
     { disable_notification: true, ...(v.club ? { reply_markup: KB_DITY } : {}) });
 }
 
+// Видаляє старі закріплені правила (пост бота, що починається з «📌 Правила») і публікує й закріплює нові.
+async function postRules(gid: string | number, city: string) {
+  try {
+    const info = await tg("getChat", { chat_id: gid });
+    const old = info?.pinned_message;
+    if (old && (old.text ?? "").startsWith("📌 Правила")) {
+      try { await tg("deleteMessage", { chat_id: gid, message_id: old.message_id }); } catch (e) { console.log("del old rules:", e); }
+    }
+  } catch (e) { console.log("getChat:", e); }
+  const m = await send(gid, RULES(city), { reply_markup: KB_DITY, disable_notification: true });
+  await tg("pinChatMessage", { chat_id: gid, message_id: m.message_id, disable_notification: true });
+}
+
 const RULES = (city: string) => `📌 <b>Правила чату батьків ${city}</b>\n\n` +
   "✅ Питайте й радьте: гуртки, садочки, лікарі, куди піти з дітьми.\n" +
   "🚫 Без спаму, посилань на чужі канали, пересилань з інших чатів, «заробітку», крипти, казино.\n" +
-  `🎨 Гуртки й послуги: поки в чаті менше ${FREE_LIMIT} учасників — розповідайте про себе безкоштовно. ` +
-  "Далі — лише через бота (кнопка нижче).\n" +
+  "🎨 Гуртки й послуги — лише через бота (кнопка нижче).\n" +
   `🤖 Бот-модератор видаляє порушення; після ${STRIKES_FOR_MUTE} порушень — доба мовчання.\n\n` +
   `📅 Афіша: @dity_club_${city === "Прага" ? "praha" : "brno"}`;
 
@@ -439,9 +450,8 @@ async function handleUpdate(upd: any) {
     const done: string[] = [];
     for (const [gid, city] of Object.entries(GROUPS)) {
       try {
-        const m = await send(gid, RULES(city), { reply_markup: KB_DITY, disable_notification: true });
-        await tg("pinChatMessage", { chat_id: gid, message_id: m.message_id, disable_notification: true });
-        done.push(`✅ Чат батьків ${city}: правила опубліковано й закріплено`);
+        await postRules(gid, city);
+        done.push(`✅ Чат батьків ${city}: старі правила видалено, нові опубліковано й закріплено`);
       } catch (e) { done.push(`⚠️ Чат батьків ${city}: ${esc(String(e))}`); }
     }
     await send(chat, done.join("\n"));
