@@ -29,3 +29,19 @@ create table if not exists public.vikna_strikes (
 );
 alter table public.vikna_strikes enable row level security;
 revoke all on public.vikna_strikes from anon, authenticated;
+
+-- 2026-12-23: чернетки відповідей у Threads (VinPass) на погодження власником
+create table if not exists public.vikna_drafts (
+  id bigserial primary key,
+  created bigint not null default 0,
+  thread_url text not null,
+  author text not null default '',
+  thread_text text not null default '',
+  reply text not null,
+  final text not null default '',
+  status text not null default 'new',
+  posted_url text not null default ''
+);
+create unique index if not exists vikna_drafts_url on public.vikna_drafts (thread_url);
+alter table public.vikna_drafts enable row level security;
+revoke all on public.vikna_drafts from anon, authenticated;

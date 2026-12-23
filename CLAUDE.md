@@ -7,7 +7,7 @@
 
 | Як каже власник | Що це | Код | Розклад | Стан | Нотатки |
 |---|---|---|---|---|---|
-| **«бот заявок»**, «бот віконець» | @vikna_podii_cz_bot: віконця, «шукаю майстра», база майстрів, заявки на рекламу | `supabase/functions/vikna-bot/` (працює в Supabase, webhook) | — (миттєво; старий `bot.yml` вимкнено) | таблиці Supabase `vikna_users`, `vikna_masters` | [`docs/VIKNA_BOT.md`](docs/VIKNA_BOT.md) |
+| **«бот заявок»**, «бот віконець» | @vikna_podii_cz_bot: з 2026-12-23 — помічник погодження відповідей у Threads для VinPass (канали «Віконця» видалено) | `supabase/functions/vikna-bot/` (працює в Supabase, webhook) | — (миттєво; старий `bot.yml` вимкнено) | таблиці Supabase `vikna_users`, `vikna_masters` | [`docs/VIKNA_BOT.md`](docs/VIKNA_BOT.md) |
 | **«гейм бот»** | Безкоштовні ігри та знижки → @freegameshunter | `games/` | `.github/workflows/games.yml` (щогодини :37) | `state/games_seen.json` | [`docs/GAME_BOT.md`](docs/GAME_BOT.md) |
 
 Старий «робота бот» / «фушка бот» (`bot/`, `run.yml`) видалено 2026-12-21 на прохання власника.
